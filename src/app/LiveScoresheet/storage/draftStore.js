@@ -6,7 +6,7 @@
  * silently loses a card at 190 has no way to reconstruct it.
  */
 
-import { WEIGHT_CLASSES, boutOrder, createBout } from '../scoring/liveBout';
+import { DIVISION_BOYS, boutOrder, createBout, divisionOf } from '../scoring/liveBout';
 import { MODE_LIVE, MODE_QUICK, createTournamentBout } from '../scoring/tournamentBout';
 
 const STORAGE_KEY = 'wrestlingdb.liveScoresheets.v1';
@@ -93,9 +93,16 @@ export function deleteDraft(id) {
  * Every weight is laid out up front, in the order they will be wrestled, so a
  * scorer never has to add a row mid-dual -- they only fill one in.
  */
-export function createDraft({ matchDate, opponentSchool, opponentSchoolId = null, venue = 'Home', startingWeight = null }) {
+export function createDraft({
+    matchDate,
+    opponentSchool,
+    opponentSchoolId = null,
+    venue = 'Home',
+    startingWeight = null,
+    division = DIVISION_BOYS,
+}) {
     const now = new Date().toISOString();
-    const order = startingWeight ? boutOrder(startingWeight) : [...WEIGHT_CLASSES];
+    const order = boutOrder(startingWeight, division);
 
     return {
         id: draftId(),
@@ -107,6 +114,8 @@ export function createDraft({ matchDate, opponentSchool, opponentSchoolId = null
         opponentSchool,
         opponentSchoolId,
         venue,
+        /** 'boys' or 'girls': whose fourteen weights the card is laid out with. */
+        division: divisionOf(division),
         startingWeight: startingWeight ? Number(startingWeight) : null,
         status: STATUS_IN_PROGRESS,
         bouts: order.map(createBout),
@@ -127,6 +136,7 @@ export function createTournamentDraft({
     tournament,
     matchDate,
     weight,
+    division = null,
     wrestlerId = null,
     wrestler = '',
     opponent = '',
@@ -148,7 +158,14 @@ export function createTournamentDraft({
         opponentSchool,
         opponentSchoolId,
         status: STATUS_IN_PROGRESS,
-        bout: { ...bout, wrestlerId, wrestler, opponent, mode: mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE },
+        bout: {
+            ...bout,
+            division: divisionOf(division, weight),
+            wrestlerId,
+            wrestler,
+            opponent,
+            mode: mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE,
+        },
     };
 }
 
@@ -166,6 +183,7 @@ export function nextTournamentBout(sheet) {
         tournament: sheet.tournament || '',
         matchDate: sheet.matchDate || '',
         weight: bout.weight ?? '',
+        division: divisionOf(bout.division, bout.weight),
         wrestlerId: bout.wrestlerId ?? null,
         wrestler: bout.wrestler || '',
         mode: bout.mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE,

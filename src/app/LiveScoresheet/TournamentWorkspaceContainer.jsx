@@ -255,7 +255,7 @@ const TournamentWorkspaceContainer = () => {
 
         onSetStatus: (_weight, status) => updateBout((bout) => ({ ...bout, status })),
 
-        onSetWeight: (weight) => updateBout((bout) => ({ ...bout, weight })),
+        onSetWeight: (weight, division) => updateBout((bout) => ({ ...bout, weight, division })),
 
         onSetSchool: ({ name, id: schoolId }) =>
             updateDraft((current) => ({ ...current, opponentSchool: name, opponentSchoolId: schoolId })),

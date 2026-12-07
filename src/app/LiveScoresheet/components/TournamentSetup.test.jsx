@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import TournamentSetup from './TournamentSetup';
 import { createTournamentDraft, nextTournamentBout } from '../storage/draftStore';
 import { MODE_QUICK } from '../scoring/tournamentBout';
@@ -28,6 +28,7 @@ describe('a wrestler’s next tournament bout', () => {
             tournament: 'Tiger Takedown',
             matchDate: '2026-12-05',
             weight: 120,
+            division: 'boys',
             wrestlerId: 41,
             wrestler: 'Braylon L',
             mode: MODE_QUICK,
@@ -56,6 +57,7 @@ describe('a wrestler’s next tournament bout', () => {
                 tournament: 'Tiger Takedown',
                 matchDate: '2026-12-05',
                 weight: 120,
+                division: 'boys',
                 wrestlerId: 41,
                 wrestler: 'Braylon L',
                 opponent: 'J. Smith',
@@ -63,6 +65,40 @@ describe('a wrestler’s next tournament bout', () => {
                 mode: MODE_QUICK,
             }),
         );
+    });
+
+    test('the weight list has the boys first, then the girls, and shows only the number once picked', () => {
+        const onCreate = jest.fn();
+        renderSetup({ onCreate });
+
+        fireEvent.mouseDown(screen.getByLabelText('Weight'));
+        const listbox = within(screen.getByRole('listbox'));
+        const entries = listbox.getAllByRole('option');
+        expect(entries.map((o) => o.textContent)).toEqual([
+            'Boys',
+            ...['106', '113', '120', '126', '132', '138', '144', '150', '157', '165', '175', '190', '215', '285'],
+            'Girls',
+            ...['100', '105', '110', '115', '120', '125', '130', '135', '140', '145', '155', '170', '190', '235'],
+        ]);
+        expect(entries.filter((o) => o.classList.contains('ls-weight-group')).map((o) => o.textContent)).toEqual([
+            'Boys',
+            'Girls',
+        ]);
+
+        const shown = () => document.querySelector('.MuiSelect-select').textContent;
+
+        // A header is a label, not a choice: nothing is picked and the list stays open.
+        fireEvent.click(entries[0]);
+        expect(shown()).not.toMatch(/\d/);
+        expect(screen.getByRole('listbox')).toBeInTheDocument();
+
+        // The girls' 120 (Girls header, then 100, 105, 110, 115, 120), not the boys'.
+        fireEvent.click(entries[20]);
+        expect(shown()).toBe('120');
+
+        fireEvent.change(screen.getByLabelText('Tournament'), { target: { value: 'Girls Invitational' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start bout' }));
+        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ weight: 120, division: 'girls' }));
     });
 
     test('a fresh bout still starts blank', () => {

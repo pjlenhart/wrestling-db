@@ -11,7 +11,6 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
-import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
@@ -23,7 +22,8 @@ import BoutGrid from './BoutGrid';
 import BoutPanel from './BoutPanel';
 import QuickResult from './QuickResult';
 import { TOURNAMENT_STEPS } from './ScoringHelp';
-import { SIDE_OURS, SIDE_THEIRS, WEIGHT_CLASSES, isDecided, rulesForDate } from '../scoring/liveBout';
+import { SIDE_OURS, SIDE_THEIRS, isDecided, parseWeightKey, rulesForDate, weightKey } from '../scoring/liveBout';
+import WeightSelect from './WeightSelect';
 import {
     MODE_LIVE,
     MODE_QUICK,
@@ -313,21 +313,17 @@ const TournamentWorkspace = ({
 
             <Paper className="ls-bout-panel ls-tournament-details app-fields" elevation={0}>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                    <TextField
-                        select
+                    <WeightSelect
                         label="Weight"
-                        value={bout.weight ?? ''}
-                        onChange={(e) => onSetWeight(Number(e.target.value))}
+                        value={bout.weight === null || bout.weight === undefined ? '' : weightKey(bout.division, bout.weight)}
+                        onChange={(key) => {
+                            const { weight, division } = parseWeightKey(key);
+                            onSetWeight(weight, division);
+                        }}
                         disabled={readOnly}
                         size="small"
                         sx={{ minWidth: 120 }}
-                    >
-                        {WEIGHT_CLASSES.map((weight) => (
-                            <MenuItem key={weight} value={weight}>
-                                {weight}
-                            </MenuItem>
-                        ))}
-                    </TextField>
+                    />
 
                     <Autocomplete
                         freeSolo

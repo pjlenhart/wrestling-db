@@ -5,13 +5,13 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
-import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PageHero from '../../common/Header/PageHero';
-import { WEIGHT_CLASSES } from '../scoring/liveBout';
+import { parseWeightKey, weightKey } from '../scoring/liveBout';
+import WeightSelect from './WeightSelect';
 import { MODE_LIVE } from '../scoring/tournamentBout';
 import '../styles/liveScoresheet.css';
 
@@ -34,7 +34,12 @@ const today = () => {
 const TournamentSetup = ({ tournaments, roster, schools, error, initial = null, onCreate }) => {
     const [tournament, setTournament] = useState(initial?.tournament || '');
     const [matchDate, setMatchDate] = useState(initial?.matchDate || today());
-    const [weight, setWeight] = useState(initial?.weight ?? '');
+    // A weight key, since boys' and girls' 120 are different choices.
+    const [weightChoice, setWeightChoice] = useState(
+        initial?.weight !== undefined && initial?.weight !== '' && initial?.weight !== null
+            ? weightKey(initial.division, initial.weight)
+            : '',
+    );
     // Matched to the roster by id, so the option shows as picked once it loads.
     const [wrestler, setWrestler] = useState(
         initial?.wrestlerId ? { wrestler_id: initial.wrestlerId, wrestler_name: initial.wrestler } : null,
@@ -46,7 +51,7 @@ const TournamentSetup = ({ tournaments, roster, schools, error, initial = null, 
 
     const missingTournament = !tournament.trim();
     const missingDate = !matchDate;
-    const missingWeight = weight === '';
+    const missingWeight = !weightChoice;
 
     const submit = (event) => {
         event.preventDefault();
@@ -56,7 +61,7 @@ const TournamentSetup = ({ tournaments, roster, schools, error, initial = null, 
         onCreate({
             tournament: tournament.trim(),
             matchDate,
-            weight: Number(weight),
+            ...parseWeightKey(weightChoice),
             wrestlerId: wrestler ? wrestler.wrestler_id : null,
             wrestler: wrestler ? wrestler.wrestler_name : '',
             opponent: opponent.trim(),
@@ -119,21 +124,14 @@ const TournamentSetup = ({ tournaments, roster, schools, error, initial = null, 
                                 helperText={touched && missingDate ? 'A date is required.' : 'The day of this bout.'}
                                 fullWidth
                             />
-                            <TextField
-                                select
+                            <WeightSelect
                                 label="Weight"
-                                value={weight}
-                                onChange={(e) => setWeight(e.target.value)}
+                                value={weightChoice}
+                                onChange={setWeightChoice}
                                 error={touched && missingWeight}
                                 helperText={touched && missingWeight ? 'Pick a weight.' : ' '}
                                 sx={{ minWidth: 130 }}
-                            >
-                                {WEIGHT_CLASSES.map((w) => (
-                                    <MenuItem key={w} value={w}>
-                                        {w}
-                                    </MenuItem>
-                                ))}
-                            </TextField>
+                            />
                         </Stack>
 
                         <Autocomplete
