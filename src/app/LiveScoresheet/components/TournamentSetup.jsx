@@ -12,6 +12,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import PageHero from '../../common/Header/PageHero';
 import { WEIGHT_CLASSES } from '../scoring/liveBout';
+import { MODE_LIVE } from '../scoring/tournamentBout';
 import '../styles/liveScoresheet.css';
 
 const today = () => {
@@ -26,12 +27,18 @@ const today = () => {
  *
  * The tournament, date and weight are required. The rest is often not known
  * until the bout is called, so it can be filled in here or at the mat.
+ *
+ * `initial` is a wrestler's previous bout at the same tournament, when this
+ * one follows it: everything but the opponent is filled in from it.
  */
-const TournamentSetup = ({ tournaments, roster, schools, error, onCreate }) => {
-    const [tournament, setTournament] = useState('');
-    const [matchDate, setMatchDate] = useState(today());
-    const [weight, setWeight] = useState('');
-    const [wrestler, setWrestler] = useState(null);
+const TournamentSetup = ({ tournaments, roster, schools, error, initial = null, onCreate }) => {
+    const [tournament, setTournament] = useState(initial?.tournament || '');
+    const [matchDate, setMatchDate] = useState(initial?.matchDate || today());
+    const [weight, setWeight] = useState(initial?.weight ?? '');
+    // Matched to the roster by id, so the option shows as picked once it loads.
+    const [wrestler, setWrestler] = useState(
+        initial?.wrestlerId ? { wrestler_id: initial.wrestlerId, wrestler_name: initial.wrestler } : null,
+    );
     const [opponent, setOpponent] = useState('');
     const [school, setSchool] = useState(null);
     const [schoolText, setSchoolText] = useState('');
@@ -55,14 +62,19 @@ const TournamentSetup = ({ tournaments, roster, schools, error, onCreate }) => {
             opponent: opponent.trim(),
             opponentSchool: school ? school.school_name : schoolText.trim(),
             opponentSchoolId: school ? school.school_id : null,
+            mode: initial?.mode || MODE_LIVE,
         });
     };
 
     return (
         <>
             <PageHero
-                title="New tournament bout"
-                subtitle="One bout at a time. Score it live, or enter the result from the bracket."
+                title={initial?.wrestler ? `${initial.wrestler}'s next bout` : 'New tournament bout'}
+                subtitle={
+                    initial?.wrestler
+                        ? `Same tournament and weight as the last one. Who is ${initial.wrestler} wrestling?`
+                        : 'One bout at a time. Score it live, or enter the result from the bracket.'
+                }
             />
             <Container maxWidth="sm" className="ls-page app-fields">
                 {error && (
@@ -141,6 +153,7 @@ const TournamentSetup = ({ tournaments, roster, schools, error, onCreate }) => {
                             onChange={(e) => setOpponent(e.target.value)}
                             placeholder="F. Kakos"
                             helperText="Can be filled in later."
+                            autoFocus={Boolean(initial?.wrestler)}
                             fullWidth
                         />
 

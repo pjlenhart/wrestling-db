@@ -7,7 +7,7 @@
  */
 
 import { WEIGHT_CLASSES, boutOrder, createBout } from '../scoring/liveBout';
-import { createTournamentBout } from '../scoring/tournamentBout';
+import { MODE_LIVE, MODE_QUICK, createTournamentBout } from '../scoring/tournamentBout';
 
 const STORAGE_KEY = 'wrestlingdb.liveScoresheets.v1';
 const SCHEMA_VERSION = 1;
@@ -132,8 +132,10 @@ export function createTournamentDraft({
     opponent = '',
     opponentSchool = '',
     opponentSchoolId = null,
+    mode = MODE_LIVE,
 }) {
     const now = new Date().toISOString();
+    const bout = createTournamentBout(Number(weight));
 
     return {
         id: draftId(),
@@ -146,7 +148,27 @@ export function createTournamentDraft({
         opponentSchool,
         opponentSchoolId,
         status: STATUS_IN_PROGRESS,
-        bout: { ...createTournamentBout(Number(weight)), wrestlerId, wrestler, opponent },
+        bout: { ...bout, wrestlerId, wrestler, opponent, mode: mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE },
+    };
+}
+
+/**
+ * What a wrestler's next bout at the same tournament starts with.
+ *
+ * A wrestler goes through a tournament at one weight, so their bouts are
+ * entered one after another: the tournament, date, weight, wrestler and the
+ * way the last bout was entered carry over, and only the opponent is new.
+ * The date is kept as a starting point; a two-day event changes it on day two.
+ */
+export function nextTournamentBout(sheet) {
+    const bout = sheet.bout || {};
+    return {
+        tournament: sheet.tournament || '',
+        matchDate: sheet.matchDate || '',
+        weight: bout.weight ?? '',
+        wrestlerId: bout.wrestlerId ?? null,
+        wrestler: bout.wrestler || '',
+        mode: bout.mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE,
     };
 }
 

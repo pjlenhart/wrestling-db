@@ -25,6 +25,7 @@ import { TOURNAMENT_STEPS } from './ScoringHelp';
 import { SIDE_OURS, SIDE_THEIRS, WEIGHT_CLASSES, isDecided, rulesForDate } from '../scoring/liveBout';
 import { MODE_LIVE, MODE_QUICK, deriveTournamentBout, describeResult } from '../scoring/tournamentBout';
 import { canEditScoresheets } from '../permissions';
+import { nextTournamentBout } from '../storage/draftStore';
 import '../styles/liveScoresheet.css';
 
 /** A tournament bout has no double forfeit: there is always somebody on one side. */
@@ -222,6 +223,25 @@ const TournamentWorkspace = ({
                         : 'We forfeited this bout, so nothing was recorded.'}
                     {derived.result || !derived.record ? ` ${describeResult(derived)}.` : ''}
                 </Alert>
+            )}
+
+            {/* A wrestler's bouts are entered one after another, so the next one
+                starts from here with only the opponent left to fill in. */}
+            {fromServer && canEditScoresheets() && bout.wrestler && (
+                <Button
+                    component={RouterLink}
+                    to={{
+                        pathname: '/scoresheet/tournament/new',
+                        state: { nextBout: nextTournamentBout(sheetOf(draft)) },
+                    }}
+                    variant="contained"
+                    size="large"
+                    fullWidth
+                    className="ls-primary-button ls-next-bout"
+                    sx={{ mb: 2 }}
+                >
+                    Next bout for {bout.wrestler}
+                </Button>
             )}
 
             {!fromServer && !canEditScoresheets() && (

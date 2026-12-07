@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useHistory, Redirect } from 'react-router-dom';
+import { useHistory, useLocation, Redirect } from 'react-router-dom';
 import { getSchools } from '../services/schoolService';
 import { getWrestlers } from '../services/rosterService';
 import { getTournamentNames } from '../services/matchService';
@@ -10,6 +10,8 @@ import TournamentSetup from './components/TournamentSetup';
 
 const NewTournamentContainer = () => {
     const history = useHistory();
+    // Set when this bout follows one the same wrestler just had.
+    const carried = useLocation().state?.nextBout || null;
     const allowed = canEditScoresheets();
     const [tournaments, setTournaments] = useState([]);
     const [roster, setRoster] = useState(readCachedRoster);
@@ -56,6 +58,7 @@ const NewTournamentContainer = () => {
             roster={roster}
             schools={schools}
             error={error}
+            initial={carried}
             onCreate={handleCreate}
         />
     );
