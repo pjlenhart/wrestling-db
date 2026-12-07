@@ -11,6 +11,7 @@ import '../../common/styles/globalStyles.css';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import HistoryIcon from '@mui/icons-material/History';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import { seasonLabels } from '../seasonList';
 
 // Trophy SVG icon component
 const TrophyIcon = () => (
@@ -39,6 +40,8 @@ const Seasons = (props) => {
         },
     };
 
+    // The current season is featured beside All Seasons; the rest are archive.
+    const [current, ...past] = seasonLabels();
     const seasons = [
         {
             id: 'all',
@@ -49,41 +52,20 @@ const Seasons = (props) => {
             colors: seasonColors.featured,
         },
         {
-            id: '2025-2026',
-            title: '2025-2026',
+            id: current,
+            title: current,
             subtitle: 'Current season data and statistics',
-            link: '/seasons/2025-2026',
+            link: `/seasons/${current}`,
             featured: true,
             colors: seasonColors.featured,
         },
-        {
-            id: '2024-2025',
-            title: '2024-2025',
-            subtitle: 'Data and statistics from the 2024-2025 season',
-            link: '/seasons/2024-2025',
+        ...past.map((season) => ({
+            id: season,
+            title: season,
+            subtitle: `Data and statistics from the ${season} season`,
+            link: `/seasons/${season}`,
             colors: seasonColors.archive,
-        },
-        {
-            id: '2023-2024',
-            title: '2023-2024',
-            subtitle: 'Data and statistics from the 2023-2024 season',
-            link: '/seasons/2023-2024',
-            colors: seasonColors.archive,
-        },
-        {
-            id: '2022-2023',
-            title: '2022-2023',
-            subtitle: 'Data and statistics from the 2022-2023 season',
-            link: '/seasons/2022-2023',
-            colors: seasonColors.archive,
-        },
-        {
-            id: '2021-2022',
-            title: '2021-2022',
-            subtitle: 'Data and statistics from the 2021-2022 season',
-            link: '/seasons/2021-2022',
-            colors: seasonColors.archive,
-        },
+        })),
     ];
 
     return (

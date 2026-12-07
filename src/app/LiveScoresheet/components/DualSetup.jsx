@@ -5,16 +5,19 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Container from '@mui/material/Container';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import FormHelperText from '@mui/material/FormHelperText';
 import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import PageHero from '../../common/Header/PageHero';
-import { WEIGHT_CLASSES, boutOrder } from '../scoring/liveBout';
+import { DIVISION_BOYS, DIVISION_GIRLS, boutOrder, weightsFor } from '../scoring/liveBout';
 import '../styles/liveScoresheet.css';
 
 const today = () => {
@@ -29,6 +32,8 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
     const [opponent, setOpponent] = useState(null);
     const [opponentText, setOpponentText] = useState('');
     const [venue, setVenue] = useState('Home');
+    // Boys or girls decides the fourteen weights the sheet is laid out with.
+    const [division, setDivision] = useState(DIVISION_BOYS);
     const [startingWeight, setStartingWeight] = useState('');
     const [touched, setTouched] = useState(false);
 
@@ -46,11 +51,12 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
             opponentSchool: opponentName,
             opponentSchoolId: opponent ? opponent.school_id : null,
             venue,
-            startingWeight: startingWeight || null,
+            startingWeight: startingWeight === '' ? null : Number(startingWeight),
+            division,
         });
     };
 
-    const order = startingWeight ? boutOrder(startingWeight) : WEIGHT_CLASSES;
+    const order = boutOrder(startingWeight, division);
 
     return (
         <>
@@ -135,6 +141,25 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
                         </Box>
 
                         <Box>
+                            <Typography variant="subtitle2" className="ls-field-label" id="ls-dual-division">
+                                Dual
+                            </Typography>
+                            <RadioGroup
+                                row
+                                aria-labelledby="ls-dual-division"
+                                value={division}
+                                onChange={(event) => {
+                                    setDivision(event.target.value);
+                                    // The two ladders are different weights, so a draw does not carry over.
+                                    setStartingWeight('');
+                                }}
+                            >
+                                <FormControlLabel value={DIVISION_BOYS} control={<Radio />} label="Boys" />
+                                <FormControlLabel value={DIVISION_GIRLS} control={<Radio />} label="Girls" />
+                            </RadioGroup>
+                        </Box>
+
+                        <Box>
                             <TextField
                                 select
                                 label="Starting weight (drawn)"
@@ -143,9 +168,9 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
                                 fullWidth
                             >
                                 <MenuItem value="">
-                                    <em>No draw — start at 106</em>
+                                    <em>No draw — start at {weightsFor(division)[0]}</em>
                                 </MenuItem>
-                                {WEIGHT_CLASSES.map((weight) => (
+                                {weightsFor(division).map((weight) => (
                                     <MenuItem key={weight} value={weight}>
                                         {weight}
                                     </MenuItem>

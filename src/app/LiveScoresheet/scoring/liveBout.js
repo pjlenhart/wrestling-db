@@ -12,8 +12,53 @@
 
 import { parseCell, PERIOD_ORDER, PERIOD_COLUMNS, deriveDual, rulesForSeason, seasonForDate } from './scoring';
 
-/** The fourteen NFHS classes, in ladder order. */
+/** The fourteen boys' classes, in ladder order. */
 export const WEIGHT_CLASSES = [106, 113, 120, 126, 132, 138, 144, 150, 157, 165, 175, 190, 215, 285];
+
+/** The fourteen girls' classes, in ladder order. */
+export const GIRLS_WEIGHT_CLASSES = [100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 155, 170, 190, 235];
+
+export const DIVISION_BOYS = 'boys';
+export const DIVISION_GIRLS = 'girls';
+
+/** Both ladders, boys first, the order the weight pickers list them in. */
+export const WEIGHT_DIVISIONS = [
+    { id: DIVISION_BOYS, label: 'Boys', weights: WEIGHT_CLASSES },
+    { id: DIVISION_GIRLS, label: 'Girls', weights: GIRLS_WEIGHT_CLASSES },
+];
+
+/** The ladder for a division; anything unrecognised is the boys'. */
+export const weightsFor = (division) => (division === DIVISION_GIRLS ? GIRLS_WEIGHT_CLASSES : WEIGHT_CLASSES);
+
+/**
+ * Which ladder a sheet is on.
+ *
+ * A sheet made before there were two has no division, and was always the boys'
+ * -- unless its weight is one only the girls have. 120 and 190 are on both
+ * ladders, which is why a sheet carries its division rather than having it
+ * guessed from the number.
+ */
+export function divisionOf(division, weight = null) {
+    if (division === DIVISION_GIRLS || division === DIVISION_BOYS) return division;
+    const w = Number(weight);
+    return GIRLS_WEIGHT_CLASSES.includes(w) && !WEIGHT_CLASSES.includes(w) ? DIVISION_GIRLS : DIVISION_BOYS;
+}
+
+/**
+ * A weight picker's value: the division and the weight together.
+ *
+ * Boys' 120 and girls' 120 are different choices, so the number alone cannot
+ * be the value. An empty weight is that division's ladder with no draw.
+ */
+export const weightKey = (division, weight = '') => `${divisionOf(division, weight)}:${weight ?? ''}`;
+
+export function parseWeightKey(key) {
+    const [division, weight] = String(key || '').split(':');
+    return {
+        division: divisionOf(division, weight),
+        weight: weight === undefined || weight === '' ? null : Number(weight),
+    };
+}
 
 export const BOUT_SCHEDULED = 'Scheduled';
 export const BOUT_IN_PROGRESS = 'In Progress';
@@ -86,12 +131,14 @@ export function describeToken(token, rules) {
  * Order the ladder from the drawn starting weight, wrapping around.
  *
  * A dual starts at a randomly drawn weight -- the asterisk on the paper sheet --
- * and runs the ladder from there. Without a draw the card is just 106 up.
+ * and runs the ladder from there. Without a draw the card is just the lightest
+ * up: 106 for the boys, 100 for the girls.
  */
-export function boutOrder(startingWeight) {
-    const start = WEIGHT_CLASSES.indexOf(Number(startingWeight));
-    if (start <= 0) return [...WEIGHT_CLASSES];
-    return [...WEIGHT_CLASSES.slice(start), ...WEIGHT_CLASSES.slice(0, start)];
+export function boutOrder(startingWeight, division = DIVISION_BOYS) {
+    const ladder = weightsFor(division);
+    const start = ladder.indexOf(Number(startingWeight));
+    if (start <= 0) return [...ladder];
+    return [...ladder.slice(start), ...ladder.slice(0, start)];
 }
 
 let eventSeq = 0;
