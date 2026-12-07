@@ -368,6 +368,21 @@
     margin-top: 1rem;
 }
 
+.advanced-stats-division {
+    margin: 0 0 1rem;
+}
+
+.advanced-stats-division .MuiRadio-root.Mui-checked {
+    color: #800000;
+}
+
+.advanced-stats-note {
+    font-family: roboto-regular, sans-serif !important;
+    font-size: 0.875rem !important;
+    color: #666 !important;
+    margin-bottom: 1rem !important;
+}
+
 /* Category rules: small uppercase eyebrow over a hairline, so the three
    groups read as sections of one stat sheet rather than separate widgets. */
 .advanced-stats-category-title {
