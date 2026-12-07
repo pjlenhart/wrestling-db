@@ -4,7 +4,14 @@ import { getWrestlers } from '../services/rosterService';
 import { getSchools } from '../services/schoolService';
 import { getDraft, saveDraft, deleteDraft, isTournamentDraft, DraftStoreError } from './storage/draftStore';
 import { readCachedRoster, writeCachedRoster } from './storage/rosterCache';
-import { getScoresheet, submitTournamentBout, isServerId, tournamentSheetFromServer } from './services/scoresheetApi';
+import {
+    ALREADY_RECORDED,
+    commitScoresheet,
+    getScoresheet,
+    submitTournamentBout,
+    isServerId,
+    tournamentSheetFromServer,
+} from './services/scoresheetApi';
 import {
     addEvent,
     undoLastEvent,
@@ -26,6 +33,8 @@ const TournamentWorkspaceContainer = () => {
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState(null);
     const [submitting, setSubmitting] = useState(false);
+    // Set when the server held a bout back as already on record.
+    const [rematch, setRematch] = useState(null);
 
     // A numeric id is a submitted sheet on the server; anything else is a draft
     // on this device. Only the latter can be scored.
@@ -130,22 +139,36 @@ const TournamentWorkspaceContainer = () => {
         [updateDraft],
     );
 
+    /** Only once the server has it is the local copy safe to remove. */
+    const finishRecorded = (scoresheetId) => {
+        try {
+            deleteDraft(draft.id);
+        } catch (err) {
+            console.error('Draft could not be cleared:', err);
+        }
+        history.push(`/scoresheet/tournament/${scoresheetId}`);
+    };
+
     const handleSubmit = async () => {
         setSubmitting(true);
         setError(null);
 
         try {
             const { data } = await submitTournamentBout(draft);
-            // Only once the server has it is the local copy safe to remove.
-            try {
-                deleteDraft(draft.id);
-            } catch (err) {
-                console.error('Draft could not be cleared:', err);
-            }
-            history.push(`/scoresheet/tournament/${data.scoresheetId}`);
+            finishRecorded(data.scoresheetId);
         } catch (err) {
             const status = err?.response?.status;
             const body = err?.response?.data;
+
+            // The same wrestler, opponent and day are already on record. That
+            // is either this bout entered twice or a rematch for a place, and
+            // only the scorer knows which -- so ask rather than refuse. The
+            // sheet is already stored, so a yes only has to commit it.
+            if (status === 409 && body?.code === ALREADY_RECORDED && body?.scoresheetId) {
+                setRematch({ scoresheetId: body.scoresheetId, matchIds: body.details?.matchIds || [] });
+                setSubmitting(false);
+                return;
+            }
 
             if (status === 401 || status === 403) {
                 setError(
@@ -165,6 +188,30 @@ const TournamentWorkspaceContainer = () => {
             );
             setSubmitting(false);
         }
+    };
+
+    const handleConfirmRematch = async () => {
+        const { scoresheetId } = rematch;
+        setRematch(null);
+        setSubmitting(true);
+        setError(null);
+        try {
+            await commitScoresheet(scoresheetId, { rematch: true });
+            finishRecorded(scoresheetId);
+        } catch (err) {
+            const body = err?.response?.data;
+            setError(
+                `${body?.error || 'The rematch could not be recorded.'} This bout is still saved on this device.`,
+            );
+            setSubmitting(false);
+        }
+    };
+
+    const handleDeclineRematch = () => {
+        setRematch(null);
+        setError(
+            'Not recorded: that bout is already on the record. This copy is still saved on this device, so check it against the one on record and delete whichever is wrong.',
+        );
     };
 
     // The pad's handlers carry a weight, because a dual has fourteen bouts.
@@ -232,6 +279,9 @@ const TournamentWorkspaceContainer = () => {
             readOnly={readOnly}
             fromServer={fromServer}
             submitting={submitting}
+            rematch={rematch}
+            onConfirmRematch={handleConfirmRematch}
+            onDeclineRematch={handleDeclineRematch}
             {...handlers}
         />
     );
