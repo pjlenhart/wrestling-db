@@ -1,17 +1,53 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Grid from '@mui/material/Grid';
 import Paper from '@mui/material/Paper';
+import Radio from '@mui/material/Radio';
+import RadioGroup from '@mui/material/RadioGroup';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import TeamRadarChart from './TeamRadarChart';
 import { hasBreakdown, sumBreakdowns } from '../../common/scoringBreakdown';
+import {
+    DIVISION_BOYS,
+    DIVISION_COMBINED,
+    DIVISION_GIRLS,
+    boutDivisionClassifier,
+    inDivision,
+} from '../boutDivision';
+
+const DIVISION_CHOICES = [
+    { id: DIVISION_COMBINED, label: 'Combined' },
+    { id: DIVISION_BOYS, label: 'Boys' },
+    { id: DIVISION_GIRLS, label: 'Girls' },
+];
 
 const AdvancedStats = ({
-    regularSeasonDataFiltered,
-    individualDataFiltered,
+    regularSeasonDataFiltered: regularSeasonAll,
+    individualDataFiltered: individualAll,
     season,
 }) => {
+    // Combined, Boys or Girls: everything below is worked out from the bouts
+    // of the chosen division only.
+    const [division, setDivision] = useState(DIVISION_COMBINED);
+    const divisionLabel = DIVISION_CHOICES.find((d) => d.id === division).label;
+
+    const divisionOf = useMemo(
+        () => boutDivisionClassifier(regularSeasonAll, individualAll),
+        [regularSeasonAll, individualAll]
+    );
+    const regularSeasonDataFiltered = useMemo(
+        () => inDivision(regularSeasonAll, division, divisionOf),
+        [regularSeasonAll, division, divisionOf]
+    );
+    const individualDataFiltered = useMemo(
+        () => inDivision(individualAll, division, divisionOf),
+        [individualAll, division, divisionOf]
+    );
+    const boutCount =
+        regularSeasonDataFiltered.length + individualDataFiltered.length;
+
     // Every dual meet match, plus the postseason matches that were entered with
     // a full breakdown. Postseason matches without one are left out entirely,
     // rather than counted as matches where nothing happened.
@@ -153,6 +189,31 @@ const AdvancedStats = ({
                     </Typography>
                 </Box>
             </Box>
+
+            <RadioGroup
+                row
+                aria-label="Which bouts to show"
+                className="advanced-stats-division"
+                value={division}
+                onChange={(event) => setDivision(event.target.value)}
+            >
+                {DIVISION_CHOICES.map((choice) => (
+                    <FormControlLabel
+                        key={choice.id}
+                        value={choice.id}
+                        control={<Radio size="small" />}
+                        label={choice.label}
+                    />
+                ))}
+            </RadioGroup>
+
+            {boutCount > 0 && breakdownMatches.length === 0 && (
+                <Typography className="advanced-stats-note">
+                    None of these bouts has a scoring breakdown, so the scoring
+                    actions and charts are empty. Results by method and period
+                    still count every bout.
+                </Typography>
+            )}
 
             {/* Stats Grid - Scoring Actions */}
             <Box className="advanced-stats-section">
@@ -713,12 +774,18 @@ const AdvancedStats = ({
                         <Grid item xs={12} md={6}>
                             <Box className="radar-chart-section">
                                 <Typography className="radar-chart-label">
-                                    All Seasons Combined
+                                    {division === DIVISION_COMBINED
+                                        ? 'All Seasons Combined'
+                                        : `All Seasons, ${divisionLabel}`}
                                 </Typography>
                                 <Box className="radar-chart-container">
                                     <TeamRadarChart
                                         stats={advancedStats}
-                                        label="All Seasons"
+                                        label={
+                                            division === DIVISION_COMBINED
+                                                ? 'All Seasons'
+                                                : `All Seasons ${divisionLabel}`
+                                        }
                                     />
                                 </Box>
                             </Box>
@@ -730,11 +797,18 @@ const AdvancedStats = ({
                                 <Box className="radar-chart-section">
                                     <Typography className="radar-chart-label">
                                         Season {s}
+                                        {division === DIVISION_COMBINED
+                                            ? ''
+                                            : `, ${divisionLabel}`}
                                     </Typography>
                                     <Box className="radar-chart-container">
                                         <TeamRadarChart
                                             stats={statsBySeason[s]}
-                                            label={s}
+                                            label={
+                                                division === DIVISION_COMBINED
+                                                    ? s
+                                                    : `${s} ${divisionLabel}`
+                                            }
                                         />
                                     </Box>
                                 </Box>
@@ -747,11 +821,18 @@ const AdvancedStats = ({
                         <Box className="radar-chart-section">
                             <Typography className="radar-chart-label">
                                 Season {season}
+                                {division === DIVISION_COMBINED
+                                    ? ''
+                                    : `, ${divisionLabel}`}
                             </Typography>
                             <Box className="radar-chart-container">
                                 <TeamRadarChart
                                     stats={advancedStats}
-                                    label={`${season} Team`}
+                                    label={
+                                        division === DIVISION_COMBINED
+                                            ? `${season} Team`
+                                            : `${season} ${divisionLabel}`
+                                    }
                                 />
                             </Box>
                         </Box>
