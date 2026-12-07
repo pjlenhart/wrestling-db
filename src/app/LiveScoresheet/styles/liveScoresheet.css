@@ -862,6 +862,16 @@
     background: var(--color-white);
 }
 
+/* One tournament bout: two lines of the book, so no box sized for fourteen. */
+.ls-tournament-book {
+    margin-bottom: var(--spacing-md, 16px);
+}
+
+.ls-tournament-book .ls-grid-wrap {
+    min-height: 0;
+    max-height: none;
+}
+
 .ls-grid .MuiTableCell-root {
     padding: 3px 6px;
     font-size: 0.8rem;

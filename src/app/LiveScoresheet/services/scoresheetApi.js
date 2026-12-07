@@ -64,10 +64,18 @@ export async function submitTournamentBout(draft) {
     );
 }
 
-/** Retry the match-table write for a sheet that was stored but not recorded. */
-export async function commitScoresheet(id) {
-    return http.post(`${apiEndpoint}/${id}/commit`, {}, { headers: authHeader() });
+/**
+ * Retry the match-table write for a sheet that was stored but not recorded.
+ *
+ * `{ rematch: true }` records a tournament bout the server held back because
+ * the same wrestler already beat or lost to the same opponent that day.
+ */
+export async function commitScoresheet(id, { rematch = false } = {}) {
+    return http.post(`${apiEndpoint}/${id}/commit`, rematch ? { rematch: true } : {}, { headers: authHeader() });
 }
+
+/** The server's code for a tournament bout that matches one already on record. */
+export const ALREADY_RECORDED = 'already_recorded';
 
 export async function deleteScoresheet(id) {
     return http.delete(`${apiEndpoint}/${id}`, { headers: authHeader() });

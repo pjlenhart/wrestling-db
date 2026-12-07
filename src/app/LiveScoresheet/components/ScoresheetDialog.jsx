@@ -19,7 +19,13 @@ import BoutPanel from './BoutPanel';
 import QuickResult from './QuickResult';
 import { getScoresheet, dualSheetFromServer, tournamentSheetFromServer } from '../services/scoresheetApi';
 import { SIDE_OURS, SIDE_THEIRS, deriveLiveDual, rulesForDate } from '../scoring/liveBout';
-import { MODE_QUICK, deriveTournamentBout, describeResult } from '../scoring/tournamentBout';
+import {
+    MODE_QUICK,
+    deriveTournamentBout,
+    describeResult,
+    gridResult,
+    gridResultsOf,
+} from '../scoring/tournamentBout';
 import '../styles/liveScoresheet.css';
 
 /** The forfeit labels a read-only bout can show; nothing here is pressed. */
@@ -48,6 +54,17 @@ const TournamentSheetView = ({ sheet }) => {
                 </Typography>
                 {summary && <Typography className="ls-dialog-result">{summary}</Typography>}
             </Box>
+
+            {bout.mode !== MODE_QUICK && (
+                <Box className="ls-tournament-book">
+                    <BoutGrid
+                        bouts={[bout]}
+                        activeWeight={null}
+                        resultsByWeight={gridResultsOf(bout, derived)}
+                        describeResult={gridResult}
+                    />
+                </Box>
+            )}
 
             <BoutPanel
                 bout={bout}

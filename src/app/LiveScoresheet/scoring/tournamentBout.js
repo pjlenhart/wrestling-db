@@ -36,7 +36,7 @@ import {
     seasonForDate,
     totalPoints,
 } from './scoring';
-import { SIDE_OURS, SIDE_THEIRS, boutToEngineInput } from './liveBout';
+import { SIDE_OURS, SIDE_THEIRS, boutToEngineInput, isDecided } from './liveBout';
 
 /** The team match every individual and postseason bout hangs off. */
 export const INDIVIDUAL_TEAM_MATCH_ID = 24;
@@ -262,6 +262,33 @@ export function describeResult(derived) {
             ? ` ${derived.pointsFor}–${derived.pointsAgainst}`
             : '';
     return `${derived.result === 'Win' ? 'W' : 'L'}, ${derived.method}${score} (${derived.period})`;
+}
+
+/**
+ * The result column of the scorebook grid, for one tournament bout.
+ *
+ * A dual's column holds team points; a single bout has none, so it holds the
+ * bout's own score instead, with how it ended underneath.
+ */
+export function gridResult(derived) {
+    if (!derived.record) return { main: 'FF', caption: 'We forfeited' };
+    const letter = derived.result === 'Win' ? 'W' : derived.result === 'Loss' ? 'L' : '';
+    const score =
+        derived.pointsFor !== null && derived.pointsAgainst !== null
+            ? ` ${derived.pointsFor}–${derived.pointsAgainst}`
+            : '';
+    return { main: `${letter}${score}`, caption: derived.method };
+}
+
+/**
+ * The grid's results, keyed by weight the way a dual's are.
+ *
+ * Empty until the bout is over: a live bout leading 6-1 in the second is not a
+ * win yet, and the book only shows a result once the bout is marked final.
+ */
+export function gridResultsOf(bout, derived) {
+    const over = bout.mode === MODE_QUICK || isDecided(bout);
+    return over && (derived.result || !derived.record) ? { [bout.weight]: derived } : {};
 }
 
 /** A blank tournament bout, ready for the details to be filled in. */

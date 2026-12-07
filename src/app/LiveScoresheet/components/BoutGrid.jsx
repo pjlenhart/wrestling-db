@@ -15,6 +15,10 @@ import '../styles/liveScoresheet.css';
  * Two lines per bout, ours above theirs, with the tokens sitting in the period
  * column they were scored in. Read-only: this is for seeing where the dual
  * stands, and tapping a row moves the pad to that bout.
+ *
+ * A tournament sheet is one bout with no team score, so it shows the bout's
+ * own result instead: `describeResult` turns a result into the big line and the
+ * caption under it. Left out, the column shows team points, as a dual does.
  */
 
 const OT_COLUMNS = ['SV', 'TB1', 'TB2', 'UTB'];
@@ -24,7 +28,17 @@ const overtimeCell = (cells) =>
         .filter(Boolean)
         .join(' ');
 
-const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout }) => (
+const teamPointsOf = (result) => {
+    // A double forfeit has no winner and no points, so it gets a plain zero
+    // rather than a signed one.
+    if (result.result === 'Win') return { main: `+${result.teamPointsFor}`, caption: result.method };
+    if (result.result === 'Loss') return { main: `-${result.teamPointsAgainst}`, caption: result.method };
+    return { main: '0', caption: result.method };
+};
+
+const noop = () => {};
+
+const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout = noop, describeResult = teamPointsOf }) => (
     <Box className="ls-grid-wrap">
         <Table size="small" className="ls-grid" stickyHeader>
             <TableHead>
@@ -56,12 +70,7 @@ const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout }) => (
                         .filter(Boolean)
                         .join(' ');
 
-                    // A double forfeit has no winner and no points, so it gets
-                    // a plain zero rather than a signed one.
-                    let teamPoints = '';
-                    if (result && result.result === 'Win') teamPoints = `+${result.teamPointsFor}`;
-                    else if (result && result.result === 'Loss') teamPoints = `-${result.teamPointsAgainst}`;
-                    else if (result) teamPoints = '0';
+                    const shown = result ? describeResult(result) : null;
 
                     return (
                         <React.Fragment key={bout.weight}>
@@ -100,10 +109,10 @@ const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout }) => (
                                                         : 'ls-result-none'
                                                 }
                                             >
-                                                {teamPoints}
+                                                {shown.main}
                                             </span>
                                             <Typography variant="caption" display="block" color="text.secondary">
-                                                {result.method}
+                                                {shown.caption}
                                             </Typography>
                                         </>
                                     ) : (

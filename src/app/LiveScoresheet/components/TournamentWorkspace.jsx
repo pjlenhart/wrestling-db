@@ -19,11 +19,19 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import BoutGrid from './BoutGrid';
 import BoutPanel from './BoutPanel';
 import QuickResult from './QuickResult';
 import { TOURNAMENT_STEPS } from './ScoringHelp';
 import { SIDE_OURS, SIDE_THEIRS, WEIGHT_CLASSES, isDecided, rulesForDate } from '../scoring/liveBout';
-import { MODE_LIVE, MODE_QUICK, deriveTournamentBout, describeResult } from '../scoring/tournamentBout';
+import {
+    MODE_LIVE,
+    MODE_QUICK,
+    deriveTournamentBout,
+    describeResult,
+    gridResult,
+    gridResultsOf,
+} from '../scoring/tournamentBout';
 import { canEditScoresheets } from '../permissions';
 import { nextTournamentBout } from '../storage/draftStore';
 import '../styles/liveScoresheet.css';
@@ -132,6 +140,43 @@ const RecordDialog = ({ open, draft, derived, onClose, onConfirm }) => {
     );
 };
 
+/**
+ * Asked when the server already has a bout between these two on this day.
+ *
+ * Two wrestlers who both lose can meet again for 3rd or 5th place, so a match
+ * on who, whom and when is a question, not a duplicate.
+ */
+const RematchDialog = ({ rematch, draft, onConfirm, onDecline }) => {
+    const { bout } = draft;
+    const count = rematch?.matchIds?.length || 1;
+    const ids = rematch?.matchIds?.length ? ` (match ${rematch.matchIds.map((id) => `#${id}`).join(', ')})` : '';
+
+    return (
+        <Dialog open={Boolean(rematch)} onClose={onDecline} maxWidth="sm" fullWidth className="ls-dialog app-fields">
+            <DialogTitle>Is this a rematch?</DialogTitle>
+            <DialogContent dividers>
+                <Typography sx={{ mb: 2 }}>
+                    {bout.wrestler || 'Our wrestler'} already has {count === 1 ? 'a bout' : `${count} bouts`} against{' '}
+                    {bout.opponent || 'this opponent'} on {draft.matchDate}
+                    {ids}.
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    If they wrestled each other again, for 3rd or 5th place, record this one too. If this is the same
+                    bout entered a second time, don't.
+                </Typography>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onDecline} color="inherit">
+                    Same bout, don't record
+                </Button>
+                <Button onClick={onConfirm} variant="contained" className="ls-primary-button">
+                    Rematch, record it
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
+
 const TournamentWorkspace = ({
     draft,
     roster,
@@ -141,6 +186,9 @@ const TournamentWorkspace = ({
     readOnly,
     fromServer,
     submitting,
+    rematch = null,
+    onConfirmRematch,
+    onDeclineRematch,
     onSubmit,
     onSetWeight,
     onSetSchool,
@@ -345,6 +393,19 @@ const TournamentWorkspace = ({
                 )}
             </Paper>
 
+            {/* The scorebook line, the same as a dual's, for the one bout. A
+                quick result has no marks to show, so it goes without. */}
+            {!quick && (
+                <Box className="ls-tournament-book">
+                    <BoutGrid
+                        bouts={[bout]}
+                        activeWeight={null}
+                        resultsByWeight={gridResultsOf(bout, derived)}
+                        describeResult={gridResult}
+                    />
+                </Box>
+            )}
+
             <BoutPanel
                 bout={bout}
                 roster={roster}
@@ -362,6 +423,13 @@ const TournamentWorkspace = ({
             >
                 {quick ? <QuickResult bout={bout} onChange={onSetQuick} readOnly={readOnly} /> : null}
             </BoutPanel>
+
+            <RematchDialog
+                rematch={rematch}
+                draft={draft}
+                onConfirm={onConfirmRematch}
+                onDecline={onDeclineRematch}
+            />
 
             <RecordDialog
                 open={recordOpen}
