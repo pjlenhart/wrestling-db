@@ -1,30 +1,33 @@
 /**
- * How a dual is named wherever two of them could be confused.
+ * How a dual is named: the school, tagged when it is not boys varsity.
  *
  * A boys' and a girls' dual against the same school on the same day are both
- * real, and so are varsity and JV. The name carries the division always, and
- * JV only when it is JV: 'Carver (Girls)', 'Carver (Boys JV)'.
- *
- * Team matches from the API say 'Boys' / 'Girls' and 'Varsity' / 'JV'; drafts
- * say 'boys' / 'girls' and 'varsity' / 'jv'. Either works here. A dual with no
- * division at all is named as it always was.
+ * real, and so are varsity and JV. The API records a dual under its tagged
+ * name -- 'Carver (Girls)', 'Carver (JV)', plain 'Carver' for boys varsity --
+ * so team matches arrive already named. This names a draft the same way
+ * before it is submitted. There is no girls' JV.
  */
 
-const DIVISION_LABELS = { boys: 'Boys', girls: 'Girls' };
+const TAG = /^(.*?)\s*\((girls|jv)\)\s*$/i;
 
-export const isJV = (level) => String(level || '').toLowerCase() === 'jv';
+/** The school without its tag. */
+export const untagged = (name) => {
+    const match = TAG.exec(String(name || ''));
+    return match ? match[1].trim() : String(name || '');
+};
 
-/** 'Girls', 'Boys JV', or '' when the dual has no division to show. */
-export function dualKindLabel(division, level) {
-    const label = DIVISION_LABELS[String(division || '').toLowerCase()];
-    if (!label) return isJV(level) ? 'JV' : '';
-    return isJV(level) ? `${label} JV` : label;
-}
+/** The tag a name already carries: { division, level }, each null when absent. */
+export const tagOf = (name) => {
+    const match = TAG.exec(String(name || ''));
+    const tag = match ? match[2].toLowerCase() : '';
+    return { division: tag === 'girls' ? 'girls' : null, level: tag === 'jv' ? 'jv' : null };
+};
 
+/** A name that already carries its tag comes back as it is. */
 export function dualName(opponent, division, level) {
-    const kind = dualKindLabel(division, level);
-    return kind ? `${opponent} (${kind})` : opponent;
+    const tag = tagOf(opponent);
+    const school = untagged(opponent);
+    if (String(division || tag.division || '').toLowerCase() === 'girls') return `${school} (Girls)`;
+    if (String(level || tag.level || '').toLowerCase() === 'jv') return `${school} (JV)`;
+    return school;
 }
-
-/** A team match row from the API. */
-export const teamMatchName = (match) => dualName(match.opponent_school, match.division, match.level);

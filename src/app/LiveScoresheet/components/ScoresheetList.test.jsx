@@ -14,28 +14,40 @@ const dual = (overrides) => ({
     venue: 'Away',
     ourScore: 60,
     opponentScore: 24,
-    division: 'Girls',
-    level: 'Varsity',
     ...overrides,
 });
 
-const renderList = (rows, onCommit = jest.fn()) => {
+const renderList = (rows, onCommit = jest.fn(), onDelete = jest.fn()) => {
     render(
         <MemoryRouter>
-            <ScoresheetList rows={rows} error={null} notice={null} isLoading={false} onDelete={jest.fn()} onCommit={onCommit} />
+            <ScoresheetList rows={rows} error={null} notice={null} isLoading={false} onDelete={onDelete} onCommit={onCommit} />
         </MemoryRouter>,
     );
     return onCommit;
 };
 
 describe('scoresheet cards', () => {
-    test('a dual is named with its division, and JV when it is', () => {
+    test('a stored dual shows the name it was recorded under', () => {
         renderList([
-            dual({ id: 85, status: 'Submitted' }),
-            dual({ id: 83, status: 'Committed', division: 'Boys', level: 'JV' }),
+            dual({ id: 85, status: 'Committed', opponentSchool: 'Carver (Girls)' }),
+            dual({ id: 83, status: 'Committed' }),
         ]);
         expect(screen.getByText('at Carver (Girls)')).toBeInTheDocument();
-        expect(screen.getByText('at Carver (Boys JV)')).toBeInTheDocument();
+        expect(screen.getByText('at Carver')).toBeInTheDocument();
+    });
+
+    test('a draft is named with its tag before it is submitted', () => {
+        renderList([dual({ id: 'd1', key: 'local-d1', source: 'local', status: 'In progress', level: 'jv', draft: {} })]);
+        expect(screen.getByText('at Carver (JV)')).toBeInTheDocument();
+    });
+
+    test('an unrecorded stored sheet can be deleted; a recorded one cannot', () => {
+        const onDelete = jest.fn();
+        renderList([dual({ id: 86, status: 'Submitted' }), dual({ id: 83, status: 'Committed' })], jest.fn(), onDelete);
+        const buttons = screen.getAllByRole('button', { name: 'Delete this unrecorded scoresheet' });
+        expect(buttons).toHaveLength(1);
+        fireEvent.click(buttons[0]);
+        expect(onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 86 }));
     });
 
     test('only a dual that was stored but not recorded can be recorded again', () => {

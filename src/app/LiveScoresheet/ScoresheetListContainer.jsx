@@ -8,7 +8,7 @@ import {
     KIND_TOURNAMENT,
     STATUS_IN_PROGRESS,
 } from './storage/draftStore';
-import { commitScoresheet, getScoresheets } from './services/scoresheetApi';
+import { commitScoresheet, deleteScoresheet, getScoresheets } from './services/scoresheetApi';
 import { deriveLiveDual } from './scoring/liveBout';
 import { deriveTournamentBout } from './scoring/tournamentBout';
 import ScoresheetList from './components/ScoresheetList';
@@ -110,8 +110,6 @@ const serverRow = (sheet) => ({
     recorded: sheet.recorded,
     matchDate: String(sheet.match_date || '').slice(0, 10),
     opponentSchool: sheet.opponent_school,
-    division: sheet.division,
-    level: sheet.level,
     venue: sheet.venue,
     status: sheet.status,
     ourScore: sheet.our_score,
@@ -159,8 +157,21 @@ const ScoresheetListContainer = () => {
         load();
     }, []);
 
-    const handleDelete = (row) => {
-        if (row.source !== 'local') return;
+    const handleDelete = async (row) => {
+        // A stored sheet that never reached the record -- a second copy of a
+        // dual submitted twice, say -- can go. A recorded one cannot: deleting
+        // the sheet would leave its bouts on the record with nothing behind them.
+        if (row.source === 'server') {
+            if (row.status !== 'Submitted') return;
+            if (!window.confirm('Delete this scoresheet? It was never recorded, so no results are affected.')) return;
+            try {
+                await deleteScoresheet(row.id);
+                await load();
+            } catch (err) {
+                setError(err?.response?.data?.error || 'That scoresheet could not be deleted.');
+            }
+            return;
+        }
         try {
             deleteDraft(row.id);
             load();

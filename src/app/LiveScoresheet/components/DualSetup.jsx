@@ -162,20 +162,25 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
                                     setDivision(event.target.value);
                                     // The two ladders are different weights, so a draw does not carry over.
                                     setStartingWeight('');
+                                    // There is no girls' JV.
+                                    if (event.target.value === DIVISION_GIRLS) setLevel(LEVEL_VARSITY);
                                 }}
                             >
                                 <FormControlLabel value={DIVISION_BOYS} control={<Radio />} label="Boys" />
                                 <FormControlLabel value={DIVISION_GIRLS} control={<Radio />} label="Girls" />
                             </RadioGroup>
-                            <RadioGroup
-                                row
-                                aria-label="Level"
-                                value={level}
-                                onChange={(event) => setLevel(event.target.value)}
-                            >
-                                <FormControlLabel value={LEVEL_VARSITY} control={<Radio />} label="Varsity" />
-                                <FormControlLabel value={LEVEL_JV} control={<Radio />} label="JV" />
-                            </RadioGroup>
+                            {/* Boys only: there is no girls' JV. */}
+                            {division === DIVISION_BOYS && (
+                                <RadioGroup
+                                    row
+                                    aria-label="Level"
+                                    value={level}
+                                    onChange={(event) => setLevel(event.target.value)}
+                                >
+                                    <FormControlLabel value={LEVEL_VARSITY} control={<Radio />} label="Varsity" />
+                                    <FormControlLabel value={LEVEL_JV} control={<Radio />} label="JV" />
+                                </RadioGroup>
+                            )}
                         </Box>
 
                         <Box>

@@ -60,10 +60,19 @@ describe('setting up a dual', () => {
 
     test('a JV dual says so', () => {
         const onCreate = renderSetup();
-        fireEvent.click(screen.getByLabelText('Girls'));
         fireEvent.click(screen.getByLabelText('JV'));
         fireEvent.change(screen.getByLabelText('Opponent school'), { target: { value: 'Carver' } });
         fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
-        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ division: 'girls', level: 'jv' }));
+        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ division: 'boys', level: 'jv' }));
+    });
+
+    test('there is no girls JV', () => {
+        const onCreate = renderSetup();
+        fireEvent.click(screen.getByLabelText('JV'));
+        fireEvent.click(screen.getByLabelText('Girls'));
+        expect(screen.queryByLabelText('JV')).not.toBeInTheDocument();
+        fireEvent.change(screen.getByLabelText('Opponent school'), { target: { value: 'Carver' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
+        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ division: 'girls', level: 'varsity' }));
     });
 });

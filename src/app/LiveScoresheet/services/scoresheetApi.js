@@ -8,6 +8,7 @@
 
 import http from '../../services/httpService';
 import { dualDivisionOf, levelOf } from '../scoring/liveBout';
+import { tagOf } from '../../common/dualName';
 import { authHeader } from './scoresheetAuth';
 
 const apiEndpoint = '/wrestling-api/scoresheets';
@@ -37,8 +38,9 @@ export async function submitScoresheet(draft) {
             opponentSchoolId: draft.opponentSchoolId,
             venue: draft.venue,
             startingWeight: draft.startingWeight,
-            // A draft from before there were two ladders has no division; the
-            // weights say which it is.
+            // The server tags the opponent's name with these: 'Carver (Girls)',
+            // 'Carver (JV)'. A draft from before there were two ladders has no
+            // division; the weights say which it is.
             division: dualDivisionOf(draft.division, draft.bouts),
             level: levelOf(draft.level),
             bouts: draft.bouts,
@@ -94,8 +96,9 @@ export const dualSheetFromServer = (row) => ({
     opponentSchoolId: row.school_id,
     venue: row.venue,
     startingWeight: row.starting_weight,
-    division: dualDivisionOf(String(row.division || '').toLowerCase(), row.bouts),
-    level: levelOf(row.level),
+    // The stored name carries the tag; an older sheet's weights still say girls.
+    division: dualDivisionOf(tagOf(row.opponent_school).division, row.bouts),
+    level: levelOf(tagOf(row.opponent_school).level),
     status: row.status,
     bouts: row.bouts || [],
     officialOurScore: row.official_our_score,

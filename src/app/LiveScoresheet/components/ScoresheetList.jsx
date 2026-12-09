@@ -183,16 +183,21 @@ const ScoresheetCard = ({ row, canEdit, onDelete, onCommit, inGroup = false }) =
                 {/* A dual the server stored but could not record -- a roster
                     name to fix, or a dual it took for a duplicate -- can be
                     tried again once the cause is fixed. */}
-                {canEdit &&
-                    onCommit &&
-                    row.source === 'server' &&
-                    !isTournament(row) &&
-                    row.status === 'Submitted' && (
-                    <Tooltip title="Try recording this dual again">
-                        <Button size="small" onClick={() => onCommit(row)}>
-                            Record
-                        </Button>
-                    </Tooltip>
+                {canEdit && row.source === 'server' && row.status === 'Submitted' && (
+                    <>
+                        {onCommit && !isTournament(row) && (
+                            <Tooltip title="Try recording this dual again">
+                                <Button size="small" onClick={() => onCommit(row)}>
+                                    Record
+                                </Button>
+                            </Tooltip>
+                        )}
+                        <Tooltip title="Delete this unrecorded scoresheet">
+                            <IconButton size="small" onClick={() => onDelete(row)}>
+                                <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                    </>
                 )}
 
                 <Button
