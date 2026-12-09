@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
     listDrafts,
     deleteDraft,
@@ -8,7 +8,7 @@ import {
     KIND_TOURNAMENT,
     STATUS_IN_PROGRESS,
 } from './storage/draftStore';
-import { getScoresheets } from './services/scoresheetApi';
+import { commitScoresheet, deleteScoresheet, getScoresheets } from './services/scoresheetApi';
 import { deriveLiveDual } from './scoring/liveBout';
 import { deriveTournamentBout } from './scoring/tournamentBout';
 import ScoresheetList from './components/ScoresheetList';
@@ -80,6 +80,8 @@ const localRow = (draft) => {
         source: 'local',
         matchDate: draft.matchDate,
         opponentSchool: draft.opponentSchool,
+        division: draft.division,
+        level: draft.level,
         venue: draft.venue,
         status: STATUS_IN_PROGRESS,
         ourScore,
@@ -155,13 +157,42 @@ const ScoresheetListContainer = () => {
         load();
     }, []);
 
-    const handleDelete = (row) => {
-        if (row.source !== 'local') return;
+    const handleDelete = async (row) => {
+        // A stored sheet that never reached the record -- a second copy of a
+        // dual submitted twice, say -- can go. A recorded one cannot: deleting
+        // the sheet would leave its bouts on the record with nothing behind them.
+        if (row.source === 'server') {
+            if (row.status !== 'Submitted') return;
+            if (!window.confirm('Delete this scoresheet? It was never recorded, so no results are affected.')) return;
+            try {
+                await deleteScoresheet(row.id);
+                await load();
+            } catch (err) {
+                setError(err?.response?.data?.error || 'That scoresheet could not be deleted.');
+            }
+            return;
+        }
         try {
             deleteDraft(row.id);
             load();
         } catch (err) {
             setError(err instanceof DraftStoreError ? err.message : 'That scoresheet could not be deleted.');
+        }
+    };
+
+    // A second tap while the first is still on its way would record the dual
+    // twice, so one at a time.
+    const committing = useRef(false);
+    const handleCommit = async (row) => {
+        if (committing.current) return;
+        committing.current = true;
+        try {
+            await commitScoresheet(row.id);
+            await load();
+        } catch (err) {
+            setError(err?.response?.data?.error || 'That scoresheet could not be recorded.');
+        } finally {
+            committing.current = false;
         }
     };
 
@@ -172,6 +203,7 @@ const ScoresheetListContainer = () => {
             notice={notice}
             isLoading={isLoading}
             onDelete={handleDelete}
+            onCommit={handleCommit}
         />
     );
 };

@@ -21,6 +21,11 @@ export const GIRLS_WEIGHT_CLASSES = [100, 105, 110, 115, 120, 125, 130, 135, 140
 export const DIVISION_BOYS = 'boys';
 export const DIVISION_GIRLS = 'girls';
 
+/** Varsity unless the dual is set up as JV. */
+export const LEVEL_VARSITY = 'varsity';
+export const LEVEL_JV = 'jv';
+export const levelOf = (level) => (String(level || '').toLowerCase() === LEVEL_JV ? LEVEL_JV : LEVEL_VARSITY);
+
 /** Both ladders, boys first, the order the weight pickers list them in. */
 export const WEIGHT_DIVISIONS = [
     { id: DIVISION_BOYS, label: 'Boys', weights: WEIGHT_CLASSES },
@@ -42,6 +47,14 @@ export function divisionOf(division, weight = null) {
     if (division === DIVISION_GIRLS || division === DIVISION_BOYS) return division;
     const w = Number(weight);
     return GIRLS_WEIGHT_CLASSES.includes(w) && !WEIGHT_CLASSES.includes(w) ? DIVISION_GIRLS : DIVISION_BOYS;
+}
+
+/** A dual's ladder: its own division, or girls when any bout is at a girls-only weight. */
+export function dualDivisionOf(division, bouts = []) {
+    if (division === DIVISION_GIRLS || division === DIVISION_BOYS) return division;
+    return (bouts || []).some((bout) => divisionOf(null, bout.weight) === DIVISION_GIRLS)
+        ? DIVISION_GIRLS
+        : DIVISION_BOYS;
 }
 
 /**

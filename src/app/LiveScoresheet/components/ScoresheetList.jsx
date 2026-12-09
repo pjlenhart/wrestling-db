@@ -30,6 +30,7 @@ import { describeResult } from '../scoring/tournamentBout';
 import { canEditScoresheets } from '../permissions';
 import { getCurrentUser, logout } from '../services/scoresheetAuth';
 import '../styles/liveScoresheet.css';
+import { dualName } from '../../common/dualName';
 import '../../common/styles/globalStyles.css';
 
 /**
@@ -74,7 +75,7 @@ const outcomeOf = (row) => {
  * the tournament's name is already the heading -- so the card leads with who
  * wrestled instead.
  */
-const ScoresheetCard = ({ row, canEdit, onDelete, inGroup = false }) => {
+const ScoresheetCard = ({ row, canEdit, onDelete, onCommit, inGroup = false }) => {
     const outcome = outcomeOf(row);
     const isLocal = row.source === 'local';
     const hasScore =
@@ -105,7 +106,7 @@ const ScoresheetCard = ({ row, canEdit, onDelete, inGroup = false }) => {
                     <Box className="ls-card-heading">
                         <Typography className="ls-card-opponent" title={row.opponentSchool}>
                             {row.venue === 'Away' ? 'at ' : 'vs '}
-                            {row.opponentSchool || 'Unnamed opponent'}
+                            {dualName(row.opponentSchool || 'Unnamed opponent', row.division, row.level)}
                         </Typography>
                         <Typography className="ls-card-date">{longDate(row.matchDate)}</Typography>
                     </Box>
@@ -179,6 +180,26 @@ const ScoresheetCard = ({ row, canEdit, onDelete, inGroup = false }) => {
                     </>
                 )}
 
+                {/* A dual the server stored but could not record -- a roster
+                    name to fix, or a dual it took for a duplicate -- can be
+                    tried again once the cause is fixed. */}
+                {canEdit && row.source === 'server' && row.status === 'Submitted' && (
+                    <>
+                        {onCommit && !isTournament(row) && (
+                            <Tooltip title="Try recording this dual again">
+                                <Button size="small" onClick={() => onCommit(row)}>
+                                    Record
+                                </Button>
+                            </Tooltip>
+                        )}
+                        <Tooltip title="Delete this unrecorded scoresheet">
+                            <IconButton size="small" onClick={() => onDelete(row)}>
+                                <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                    </>
+                )}
+
                 <Button
                     component={RouterLink}
                     to={link}
@@ -244,7 +265,7 @@ const groupByTournament = (rows) => {
 
 const dateSpan = (first, last) => (first === last ? longDate(first) : `${longDate(first)} – ${longDate(last)}`);
 
-const TournamentGroup = ({ group, defaultExpanded, canEdit, onDelete }) => (
+const TournamentGroup = ({ group, defaultExpanded, canEdit, onDelete, onCommit }) => (
     <Accordion defaultExpanded={defaultExpanded} disableGutters elevation={0} className="ls-tournament-group">
         <AccordionSummary expandIcon={<ExpandMoreIcon />} className="ls-tournament-summary">
             <Box className="ls-tournament-heading">
@@ -259,14 +280,21 @@ const TournamentGroup = ({ group, defaultExpanded, canEdit, onDelete }) => (
         <AccordionDetails>
             <Box className="ls-card-grid">
                 {group.rows.map((row) => (
-                    <ScoresheetCard key={row.key} row={row} canEdit={canEdit} onDelete={onDelete} inGroup />
+                    <ScoresheetCard
+                        key={row.key}
+                        row={row}
+                        canEdit={canEdit}
+                        onDelete={onDelete}
+                        onCommit={onCommit}
+                        inGroup
+                    />
                 ))}
             </Box>
         </AccordionDetails>
     </Accordion>
 );
 
-const ScoresheetList = ({ rows, error, notice, isLoading, onDelete }) => {
+const ScoresheetList = ({ rows, error, notice, isLoading, onDelete, onCommit }) => {
     const canEdit = canEditScoresheets();
 
     const drafts = rows.filter((row) => row.source === 'local');
@@ -384,7 +412,13 @@ const ScoresheetList = ({ rows, error, notice, isLoading, onDelete }) => {
                         }
                     >
                         {drafts.map((row) => (
-                            <ScoresheetCard key={row.key} row={row} canEdit={canEdit} onDelete={onDelete} />
+                            <ScoresheetCard
+                                key={row.key}
+                                row={row}
+                                canEdit={canEdit}
+                                onDelete={onDelete}
+                                onCommit={onCommit}
+                            />
                         ))}
                     </Section>
                 )}
@@ -407,7 +441,13 @@ const ScoresheetList = ({ rows, error, notice, isLoading, onDelete }) => {
                             }
                         >
                             {seasonRows.map((row) => (
-                                <ScoresheetCard key={row.key} row={row} canEdit={canEdit} onDelete={onDelete} />
+                                <ScoresheetCard
+                                    key={row.key}
+                                    row={row}
+                                    canEdit={canEdit}
+                                    onDelete={onDelete}
+                                    onCommit={onCommit}
+                                />
                             ))}
                         </Section>
                     );
@@ -433,6 +473,7 @@ const ScoresheetList = ({ rows, error, notice, isLoading, onDelete }) => {
                                     defaultExpanded={seasonIndex === 0 && index === 0}
                                     canEdit={canEdit}
                                     onDelete={onDelete}
+                                    onCommit={onCommit}
                                 />
                             ))}
                         </Section>

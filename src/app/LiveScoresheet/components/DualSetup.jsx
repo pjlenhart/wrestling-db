@@ -17,7 +17,14 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import PageHero from '../../common/Header/PageHero';
-import { DIVISION_BOYS, DIVISION_GIRLS, boutOrder, weightsFor } from '../scoring/liveBout';
+import {
+    DIVISION_BOYS,
+    DIVISION_GIRLS,
+    LEVEL_JV,
+    LEVEL_VARSITY,
+    boutOrder,
+    weightsFor,
+} from '../scoring/liveBout';
 import '../styles/liveScoresheet.css';
 
 const today = () => {
@@ -34,6 +41,8 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
     const [venue, setVenue] = useState('Home');
     // Boys or girls decides the fourteen weights the sheet is laid out with.
     const [division, setDivision] = useState(DIVISION_BOYS);
+    // Varsity unless it is a JV dual. A school can be both on one day.
+    const [level, setLevel] = useState(LEVEL_VARSITY);
     const [startingWeight, setStartingWeight] = useState('');
     const [touched, setTouched] = useState(false);
 
@@ -53,6 +62,7 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
             venue,
             startingWeight: startingWeight === '' ? null : Number(startingWeight),
             division,
+            level,
         });
     };
 
@@ -152,11 +162,25 @@ const DualSetup = ({ schools, isLoading, error, onCreate }) => {
                                     setDivision(event.target.value);
                                     // The two ladders are different weights, so a draw does not carry over.
                                     setStartingWeight('');
+                                    // There is no girls' JV.
+                                    if (event.target.value === DIVISION_GIRLS) setLevel(LEVEL_VARSITY);
                                 }}
                             >
                                 <FormControlLabel value={DIVISION_BOYS} control={<Radio />} label="Boys" />
                                 <FormControlLabel value={DIVISION_GIRLS} control={<Radio />} label="Girls" />
                             </RadioGroup>
+                            {/* Boys only: there is no girls' JV. */}
+                            {division === DIVISION_BOYS && (
+                                <RadioGroup
+                                    row
+                                    aria-label="Level"
+                                    value={level}
+                                    onChange={(event) => setLevel(event.target.value)}
+                                >
+                                    <FormControlLabel value={LEVEL_VARSITY} control={<Radio />} label="Varsity" />
+                                    <FormControlLabel value={LEVEL_JV} control={<Radio />} label="JV" />
+                                </RadioGroup>
+                            )}
                         </Box>
 
                         <Box>
