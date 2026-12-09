@@ -57,7 +57,11 @@ const MatchList = ({ matches }) => (
                             {match.team_score ?? '-'}&ndash;{match.opponent_score ?? '-'}
                         </span>
                     </div>
-                    <DualPlaylistLink teamMatchId={match.team_match_id} opponent={match.opponent_school} />
+                    <DualPlaylistLink
+                        teamMatchId={match.team_match_id}
+                        opponent={match.opponent_school}
+                        playlistId={match.playlist_id}
+                    />
                     <ScoresheetLink match={match} />
                 </li>
             );
@@ -124,7 +128,11 @@ const MatchTable = (props) => {
             label: 'Video',
             width: '10%',
             content: (match) => (
-                <DualPlaylistLink teamMatchId={match.team_match_id} opponent={match.opponent_school} />
+                <DualPlaylistLink
+                    teamMatchId={match.team_match_id}
+                    opponent={match.opponent_school}
+                    playlistId={match.playlist_id}
+                />
             ),
         },
         {

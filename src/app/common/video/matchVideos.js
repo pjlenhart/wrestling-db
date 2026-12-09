@@ -9,7 +9,12 @@ import matchVideos from './matchVideos.json';
 /** The YouTube ids of a bout's video, in part order (most bouts have one). */
 export const videoIdsFor = (matchId) => matchVideos.bouts[matchId] || [];
 
-/** The YouTube playlist that holds every bout of a dual, if one was filmed. */
+/**
+ * The YouTube playlist that holds every bout of a dual, if one was filmed.
+ *
+ * The Matches page finds these live (dualPlaylists.js), so this is only the
+ * fallback for when the Match Playlists page can't be reached.
+ */
 export const playlistIdFor = (teamMatchId) => matchVideos.duals[teamMatchId] || null;
 
 export const watchUrl = (videoId) => `https://www.youtube.com/watch?v=${videoId}`;
