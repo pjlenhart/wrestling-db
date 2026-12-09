@@ -30,6 +30,7 @@ import { describeResult } from '../scoring/tournamentBout';
 import { canEditScoresheets } from '../permissions';
 import { getCurrentUser, logout } from '../services/scoresheetAuth';
 import '../styles/liveScoresheet.css';
+import { dualName } from '../../common/dualName';
 import '../../common/styles/globalStyles.css';
 
 /**
@@ -105,7 +106,7 @@ const ScoresheetCard = ({ row, canEdit, onDelete, inGroup = false }) => {
                     <Box className="ls-card-heading">
                         <Typography className="ls-card-opponent" title={row.opponentSchool}>
                             {row.venue === 'Away' ? 'at ' : 'vs '}
-                            {row.opponentSchool || 'Unnamed opponent'}
+                            {dualName(row.opponentSchool || 'Unnamed opponent', row.division, row.level)}
                         </Typography>
                         <Typography className="ls-card-date">{longDate(row.matchDate)}</Typography>
                     </Box>

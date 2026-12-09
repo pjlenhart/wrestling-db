@@ -49,4 +49,21 @@ describe('setting up a dual', () => {
         fireEvent.click(screen.getByLabelText('Girls'));
         expect(screen.getByText(/Bouts will be laid out 100/)).toBeInTheDocument();
     });
+
+    test('varsity by default', () => {
+        const onCreate = renderSetup();
+        expect(screen.getByLabelText('Varsity')).toBeChecked();
+        fireEvent.change(screen.getByLabelText('Opponent school'), { target: { value: 'Carver' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
+        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ division: 'boys', level: 'varsity' }));
+    });
+
+    test('a JV dual says so', () => {
+        const onCreate = renderSetup();
+        fireEvent.click(screen.getByLabelText('Girls'));
+        fireEvent.click(screen.getByLabelText('JV'));
+        fireEvent.change(screen.getByLabelText('Opponent school'), { target: { value: 'Carver' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Start scoring' }));
+        expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ division: 'girls', level: 'jv' }));
+    });
 });

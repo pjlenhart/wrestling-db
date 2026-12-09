@@ -26,6 +26,7 @@ import {
     gridResult,
     gridResultsOf,
 } from '../scoring/tournamentBout';
+import { dualName } from '../../common/dualName';
 import '../styles/liveScoresheet.css';
 
 /** The forfeit labels a read-only bout can show; nothing here is pressed. */
@@ -109,7 +110,7 @@ const DualSheetView = ({ sheet, weight }) => {
             <Box className="ls-dialog-head">
                 <Typography className="ls-dialog-title">
                     {sheet.venue === 'Away' ? 'at ' : 'vs '}
-                    {sheet.opponentSchool}
+                    {dualName(sheet.opponentSchool, sheet.division, sheet.level)}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                     {sheet.matchDate} &middot; Towson {dual.ourScore}&ndash;{dual.opponentScore}

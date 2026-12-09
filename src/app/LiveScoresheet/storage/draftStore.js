@@ -6,7 +6,7 @@
  * silently loses a card at 190 has no way to reconstruct it.
  */
 
-import { DIVISION_BOYS, boutOrder, createBout, divisionOf } from '../scoring/liveBout';
+import { DIVISION_BOYS, LEVEL_VARSITY, boutOrder, createBout, divisionOf, levelOf } from '../scoring/liveBout';
 import { MODE_LIVE, MODE_QUICK, createTournamentBout } from '../scoring/tournamentBout';
 
 const STORAGE_KEY = 'wrestlingdb.liveScoresheets.v1';
@@ -100,6 +100,7 @@ export function createDraft({
     venue = 'Home',
     startingWeight = null,
     division = DIVISION_BOYS,
+    level = LEVEL_VARSITY,
 }) {
     const now = new Date().toISOString();
     const order = boutOrder(startingWeight, division);
@@ -116,6 +117,8 @@ export function createDraft({
         venue,
         /** 'boys' or 'girls': whose fourteen weights the card is laid out with. */
         division: divisionOf(division),
+        /** 'varsity' or 'jv'. */
+        level: levelOf(level),
         startingWeight: startingWeight ? Number(startingWeight) : null,
         status: STATUS_IN_PROGRESS,
         bouts: order.map(createBout),

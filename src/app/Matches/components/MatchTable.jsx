@@ -6,6 +6,7 @@ import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import MaterialTable from '../../common/Table/MaterialTable';
 import { DualPlaylistLink } from '../../common/video/VideoLink';
+import { teamMatchName } from '../../common/dualName';
 import '../styles/matchStyles.css';
 
 // 'win', 'loss', or null when the result isn't recorded as either.
@@ -26,7 +27,7 @@ const ScoresheetLink = ({ match }) =>
                 component={Link}
                 to={`/scoresheet/${match.scoresheet_id}`}
                 size="small"
-                aria-label={`View the scoresheet for the dual against ${match.opponent_school}`}
+                aria-label={`View the scoresheet for the dual against ${teamMatchName(match)}`}
                 className="match-scoresheet-link"
             >
                 <DescriptionOutlinedIcon fontSize="small" />
@@ -46,7 +47,7 @@ const MatchList = ({ matches }) => (
             return (
                 <li key={match.team_match_id ?? index} className="match-list-item">
                     <div className="match-list-info">
-                        <span className="match-list-opponent">{match.opponent_school}</span>
+                        <span className="match-list-opponent">{teamMatchName(match)}</span>
                         <span className="match-list-date">{match.match_date_formatted}</span>
                     </div>
                     <div className="match-list-score">
@@ -57,7 +58,7 @@ const MatchList = ({ matches }) => (
                             {match.team_score ?? '-'}&ndash;{match.opponent_score ?? '-'}
                         </span>
                     </div>
-                    <DualPlaylistLink teamMatchId={match.team_match_id} opponent={match.opponent_school} />
+                    <DualPlaylistLink teamMatchId={match.team_match_id} opponent={teamMatchName(match)} />
                     <ScoresheetLink match={match} />
                 </li>
             );
@@ -85,6 +86,9 @@ const MatchTable = (props) => {
             path: 'opponent_school',
             label: 'Opponent',
             width: '28%',
+            // Boys or girls always, JV when it is: two duals with one school
+            // on one day are common.
+            content: (match) => teamMatchName(match),
         },
         {
             path: 'match_date_formatted',
@@ -124,7 +128,7 @@ const MatchTable = (props) => {
             label: 'Video',
             width: '10%',
             content: (match) => (
-                <DualPlaylistLink teamMatchId={match.team_match_id} opponent={match.opponent_school} />
+                <DualPlaylistLink teamMatchId={match.team_match_id} opponent={teamMatchName(match)} />
             ),
         },
         {

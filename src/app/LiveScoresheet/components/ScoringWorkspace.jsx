@@ -19,6 +19,7 @@ import BoutPanel from './BoutPanel';
 import SubmitDialog from './SubmitDialog';
 import { deriveLiveDual, rulesForDate } from '../scoring/liveBout';
 import { canEditScoresheets } from '../permissions';
+import { dualName } from '../../common/dualName';
 import '../styles/liveScoresheet.css';
 
 const ScoringWorkspace = ({
@@ -98,7 +99,7 @@ const ScoringWorkspace = ({
                 <Box className="ls-scorebar-meta">
                     <Typography className="ls-scorebar-opponent" noWrap>
                         {draft.venue === 'Away' ? 'at ' : 'vs '}
-                        {draft.opponentSchool}
+                        {dualName(draft.opponentSchool, draft.division, draft.level)}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                         {draft.matchDate} &middot; {dual.decidedCount} of {draft.bouts.length} scored
