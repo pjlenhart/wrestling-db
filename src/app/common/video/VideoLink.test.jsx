@@ -40,6 +40,14 @@ describe('DualPlaylistLink', () => {
         );
     });
 
+    it('prefers the playlist found live on the Match Playlists page', () => {
+        render(<DualPlaylistLink teamMatchId={5} opponent="Dulaney" playlistId="PLlive" />);
+        expect(screen.getByRole('link', { name: 'Watch the dual against Dulaney on YouTube' })).toHaveAttribute(
+            'href',
+            'https://www.youtube.com/playlist?list=PLlive',
+        );
+    });
+
     it('shows a dash for a dual with no playlist', () => {
         render(<DualPlaylistLink teamMatchId={6} opponent="Severn (JV)" />);
         expect(screen.queryByRole('link')).toBeNull();

@@ -79,9 +79,14 @@ export const BoutVideoLink = ({ matchId, label }) => {
     );
 };
 
-/** The YouTube playlist of a whole dual, or a dash when it wasn't filmed. */
-export const DualPlaylistLink = ({ teamMatchId, opponent }) => {
-    const id = playlistIdFor(teamMatchId);
+/**
+ * The YouTube playlist of a whole dual, or a dash when it wasn't filmed.
+ *
+ * playlistId is the one found live on the Match Playlists page; without it the
+ * link falls back to matchVideos.json.
+ */
+export const DualPlaylistLink = ({ teamMatchId, opponent, playlistId }) => {
+    const id = playlistId || playlistIdFor(teamMatchId);
     if (!id) return <NoVideo />;
     return (
         <Tooltip title="Watch this dual on YouTube">
