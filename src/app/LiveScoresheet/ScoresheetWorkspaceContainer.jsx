@@ -127,11 +127,11 @@ const ScoresheetWorkspaceContainer = () => {
         [],
     );
 
-    const handleSubmit = async ({ officialOurScore, officialOpponentScore }) => {
+    const handleSubmit = async ({ officialOurScore, officialOpponentScore, tiebreakWinner }) => {
         setSubmitting(true);
         setError(null);
 
-        const payload = { ...draft, officialOurScore, officialOpponentScore };
+        const payload = { ...draft, officialOurScore, officialOpponentScore, tiebreakWinner };
 
         try {
             const { data } = await submitScoresheet(payload);

@@ -46,6 +46,8 @@ export async function submitScoresheet(draft) {
             bouts: draft.bouts,
             officialOurScore: draft.officialOurScore,
             officialOpponentScore: draft.officialOpponentScore,
+            // 'ours' or 'theirs' when the bouts tie: the winner's extra point.
+            tiebreakWinner: draft.tiebreakWinner || null,
         },
         { headers: authHeader() },
     );
