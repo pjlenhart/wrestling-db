@@ -9,6 +9,8 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
+import ToggleButton from '@mui/material/ToggleButton';
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import { isDecided } from '../scoring/liveBout';
 import '../styles/liveScoresheet.css';
@@ -21,24 +23,34 @@ import '../styles/liveScoresheet.css';
  * live sheet computes that number itself, so the check would be circular --
  * which is why the official score is asked for here instead. It comes off the
  * scorer's book, and a disagreement means something in the card is wrong.
+ *
+ * A dual that ties on bouts is settled by tiebreaking criteria, and the team
+ * that wins them gets one team point (30-30 lost on criteria is 30-31). No
+ * bout carries that point, so the scorer says who won it here.
  */
 const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
     const [ourScore, setOurScore] = useState('');
     const [opponentScore, setOpponentScore] = useState('');
     const [acknowledged, setAcknowledged] = useState(false);
+    const [tiebreakWinner, setTiebreakWinner] = useState(null);
 
     const undecided = (draft.bouts || []).filter((bout) => !isDecided(bout));
+    const opponent = draft.opponentSchool || 'Opponent';
+
+    const tied = (draft.bouts || []).some(isDecided) && dual.ourScore === dual.opponentScore;
+    const finalOurs = dual.ourScore + (tied && tiebreakWinner === 'ours' ? 1 : 0);
+    const finalTheirs = dual.opponentScore + (tied && tiebreakWinner === 'theirs' ? 1 : 0);
 
     const entered = ourScore !== '' && opponentScore !== '';
-    const mismatch =
-        entered && (Number(ourScore) !== dual.ourScore || Number(opponentScore) !== dual.opponentScore);
+    const mismatch = entered && (Number(ourScore) !== finalOurs || Number(opponentScore) !== finalTheirs);
 
-    const blocked = (mismatch && !acknowledged) || dual.errors.length > 0;
+    const blocked = (mismatch && !acknowledged) || dual.errors.length > 0 || (tied && !tiebreakWinner);
 
     const confirm = () =>
         onConfirm({
             officialOurScore: ourScore === '' ? null : Number(ourScore),
             officialOpponentScore: opponentScore === '' ? null : Number(opponentScore),
+            tiebreakWinner: tied ? tiebreakWinner : null,
         });
 
     return (
@@ -54,7 +66,38 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                             {dual.ourScore} &ndash; {dual.opponentScore}
                         </Typography>
                     </Box>
+                    {tied && tiebreakWinner && (
+                        <Box>
+                            <Typography variant="caption" color="text.secondary">
+                                Final, with the tiebreaker
+                            </Typography>
+                            <Typography className="ls-submit-score-value">
+                                {finalOurs} &ndash; {finalTheirs}
+                            </Typography>
+                        </Box>
+                    )}
                 </Box>
+
+                {tied && (
+                    <Alert severity={tiebreakWinner ? 'success' : 'warning'} sx={{ mb: 2 }}>
+                        <AlertTitle>The bouts are tied. Who won the tiebreaker?</AlertTitle>
+                        <Typography variant="body2" sx={{ mb: 1 }}>
+                            The winner gets one team point.
+                        </Typography>
+                        <ToggleButtonGroup
+                            exclusive
+                            size="small"
+                            value={tiebreakWinner}
+                            onChange={(_e, value) => {
+                                setTiebreakWinner(value);
+                                setAcknowledged(false);
+                            }}
+                        >
+                            <ToggleButton value="ours">Towson</ToggleButton>
+                            <ToggleButton value="theirs">{opponent}</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Alert>
+                )}
 
                 {dual.errors.length > 0 && (
                     <Alert severity="error" sx={{ mb: 2 }}>
@@ -121,8 +164,8 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                             </Button>
                         }
                     >
-                        The book says {ourScore}&ndash;{opponentScore}, but the bouts add up to {dual.ourScore}
-                        &ndash;{dual.opponentScore}.
+                        The book says {ourScore}&ndash;{opponentScore}, but the bouts add up to {finalOurs}
+                        &ndash;{finalTheirs}{tied && tiebreakWinner ? ' with the tiebreaker' : ''}.
                     </Alert>
                 )}
 
