@@ -6,9 +6,8 @@ import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
 import Link from '@mui/material/Link';
 import '../styles/homeStyles.css';
-import TopPinners from './TopPinners';
-import TopTechFalls from './TopTechFalls';
 import BestRecords from './BestRecords';
+import Leaderboard from './Leaderboard';
 import EventCalendar from './EventCalendar';
 import beast from '../images/beast_otw-big.png';
 // Icons
@@ -21,11 +20,29 @@ import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import InstagramIcon from '@mui/icons-material/Instagram';
 
+const pinRows = (wrestlers = []) =>
+    wrestlers.map((w) => ({
+        key: w.id,
+        name: w.name,
+        detail: `${w.wins}W - ${w.losses}L`,
+        value: w.pins,
+        label: 'PINS',
+    }));
+
+const recordRows = (wrestlers = []) =>
+    wrestlers.map((w) => ({
+        key: w.id,
+        name: w.name,
+        detail: `${Math.round((100 * w.wins) / (w.wins + w.losses))}% wins`,
+        value: `${w.wins}-${w.losses}`,
+        label: 'RECORD',
+    }));
+
 const Home = ({
-    topPinners,
-    topTechFalls,
     bestRecords,
     isLoading,
+    boards,
+    boardsLoading,
     seasonLabel,
     events,
     season,
@@ -116,26 +133,63 @@ const Home = ({
 
             {/* Main Content */}
             <Container maxWidth="lg" className="home-main-content">
-                {/* Leaderboards Row */}
+                {/* Leaderboards: all-time records and this season's pin leaders */}
                 <Grid container spacing={3} className="stats-row">
                     <Grid item xs={12} md={4}>
-                        <BestRecords
-                            bestRecords={bestRecords}
-                            isLoading={isLoading}
+                        <BestRecords bestRecords={bestRecords} isLoading={isLoading} />
+                    </Grid>
+                    <Grid item xs={12} md={4}>
+                        <Leaderboard
+                            title="Boys Pin Leaders"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={pinRows(boards?.boysPins)}
+                            isLoading={boardsLoading}
+                            emptyText="No boys' pins recorded this season yet."
                         />
                     </Grid>
                     <Grid item xs={12} md={4}>
-                        <TopPinners
-                            topPinners={topPinners}
-                            season={seasonLabel}
-                            isLoading={isLoading}
+                        <Leaderboard
+                            title="Girls Pin Leaders"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={pinRows(boards?.girlsPins)}
+                            isLoading={boardsLoading}
+                            emptyText="No girls' pins recorded this season yet."
+                        />
+                    </Grid>
+                </Grid>
+
+                {/* This season's best records, by team. Ranked on wins and
+                    winning percentage together (leaderboards.js), so 11-1
+                    sits above 2-0. */}
+                <Grid container spacing={3} className="stats-row">
+                    <Grid item xs={12} md={4}>
+                        <Leaderboard
+                            title="Varsity Boys Best Records"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={recordRows(boards?.varsityRecords)}
+                            isLoading={boardsLoading}
+                            emptyText="No varsity boys' bouts recorded this season yet."
+                            wide
                         />
                     </Grid>
                     <Grid item xs={12} md={4}>
-                        <TopTechFalls
-                            topTechFalls={topTechFalls}
-                            season={seasonLabel}
-                            isLoading={isLoading}
+                        <Leaderboard
+                            title="JV Best Records"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={recordRows(boards?.jvRecords)}
+                            isLoading={boardsLoading}
+                            emptyText="No JV bouts recorded this season yet."
+                            wide
+                        />
+                    </Grid>
+                    <Grid item xs={12} md={4}>
+                        <Leaderboard
+                            title="Girls Best Records"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={recordRows(boards?.girlsRecords)}
+                            isLoading={boardsLoading}
+                            emptyText="No girls' bouts recorded this season yet."
+                            wide
                         />
                     </Grid>
                 </Grid>

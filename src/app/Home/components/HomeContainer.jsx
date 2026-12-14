@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { getCareerStats } from '../../services/statisticsService';
+import { getIndividualMatches, getRegularSeasonMatches } from '../../services/matchService';
+import { getTeamMatches } from '../../services/teamMatchService';
 import { getEvents } from '../../services/widgetService';
 import { seasonStartYear } from '../calendar';
+import { seasonBoards } from '../leaderboards';
 import Home from './Home';
 
 const HomeContainer = () => {
-    const [topPinners, setTopPinners] = useState([]);
-    const [topTechFalls, setTopTechFalls] = useState([]);
     const [bestRecords, setBestRecords] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [boards, setBoards] = useState(null);
+    const [boardsLoading, setBoardsLoading] = useState(true);
     const [season] = useState(() => seasonStartYear());
     // Career stats name seasons '2026-2027'. Shares the calendar's season, so
     // the leaderboards reset on their own when it rolls over in August.
@@ -17,56 +20,53 @@ const HomeContainer = () => {
     const [eventsLoading, setEventsLoading] = useState(true);
     const [eventsError, setEventsError] = useState(false);
 
-    const getLeaderboardData = async (currentSeason) => {
+    // Best Records All Time comes from career stats.
+    const getCareerBoard = async () => {
         try {
             setIsLoading(true);
             const response = await getCareerStats();
-            const data = response?.data || [];
-
-            // Filter for the current season
-            const currentSeasonData = data.filter(
-                (record) => record.season === currentSeason
-            );
-
-            // Top Pinners - Sort by pins in descending order and take top 5
-            const sortedByPins = currentSeasonData
-                .sort(
-                    (a, b) => parseInt(b.wins_by_pin) - parseInt(a.wins_by_pin)
-                )
-                .slice(0, 5);
-            setTopPinners(sortedByPins);
-
-            // Top Tech Falls - Sort by tech falls in descending order and take top 5
-            const sortedByTechFalls = currentSeasonData
-                .sort(
-                    (a, b) =>
-                        parseInt(b.wins_by_tech_fall) -
-                        parseInt(a.wins_by_tech_fall)
-                )
-                .slice(0, 5);
-            setTopTechFalls(sortedByTechFalls);
-
-            // Best Records All Time - Filter for career stats and sort by wins
-            const careerData = data.filter(
-                (record) => record.season === 'Career'
-            );
-
+            const careerData = (response?.data || []).filter((record) => record.season === 'Career');
             const sortedByCareerWins = careerData
                 .sort((a, b) => parseInt(b.wins) - parseInt(a.wins))
                 .slice(0, 5);
             setBestRecords(sortedByCareerWins);
         } catch (error) {
-            console.error('Error fetching leaderboard data:', error);
-            setTopPinners([]);
-            setTopTechFalls([]);
+            console.error('Error fetching career records:', error);
             setBestRecords([]);
         } finally {
             setIsLoading(false);
         }
     };
 
+    // The season boards need the bouts themselves: career stats don't split
+    // boys from girls or varsity from JV (see leaderboards.js).
+    const getSeasonBoards = async (currentSeason) => {
+        try {
+            setBoardsLoading(true);
+            const [duals, tournaments, teamMatches] = await Promise.all([
+                getRegularSeasonMatches(),
+                getIndividualMatches(),
+                getTeamMatches(),
+            ]);
+            setBoards(
+                seasonBoards({
+                    regularSeason: duals?.data || [],
+                    individual: tournaments?.data || [],
+                    teamMatches: teamMatches?.data || [],
+                    season: currentSeason,
+                }),
+            );
+        } catch (error) {
+            console.error('Error fetching season leaderboards:', error);
+            setBoards(null);
+        } finally {
+            setBoardsLoading(false);
+        }
+    };
+
     useEffect(() => {
-        getLeaderboardData(seasonLabel);
+        getCareerBoard();
+        getSeasonBoards(seasonLabel);
     }, [seasonLabel]);
 
     useEffect(() => {
@@ -86,10 +86,10 @@ const HomeContainer = () => {
 
     return (
         <Home
-            topPinners={topPinners}
-            topTechFalls={topTechFalls}
             bestRecords={bestRecords}
             isLoading={isLoading}
+            boards={boards}
+            boardsLoading={boardsLoading}
             seasonLabel={seasonLabel}
             events={events}
             season={season}
