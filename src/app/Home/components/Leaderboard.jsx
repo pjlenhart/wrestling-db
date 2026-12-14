@@ -4,25 +4,37 @@ import Typography from '@mui/material/Typography';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import EmojiEventsIcon from '@mui/icons-material/EmojiEvents';
+import { BOARD_SIZE } from '../leaderboards';
 
-const TopTechFalls = ({ topTechFalls, season, isLoading }) => {
+/**
+ * One Home page leaderboard: a title, a subtitle and up to five ranked rows.
+ *
+ * Each row is { key, name, detail, value, label }: the wrestler, a line under
+ * the name, and the big number on the right with its caption.
+ */
+const Leaderboard = ({ title, subtitle, rows, isLoading, emptyText, wide = false }) => {
     // Rank tiers drive the medal accent in CSS (.rank-1/2/3); ranks 4+ stay neutral
     // so the podium reads at a glance without three competing row colors.
-    const getRankClass = (index) =>
-        index < 3 ? ` rank-${index + 1}` : '';
+    const getRankClass = (index) => (index < 3 ? ` rank-${index + 1}` : '');
+
+    const heading = (
+        <>
+            <Typography variant="h5" className="top-pinners-title">
+                <EmojiEventsIcon className="top-pinners-title-icon" />
+                {title}
+            </Typography>
+            <Typography variant="body2" className="top-pinners-subtitle">
+                {subtitle}
+            </Typography>
+        </>
+    );
 
     if (isLoading) {
         return (
             <Box className="top-pinners-container">
-                <Typography variant="h5" className="top-pinners-title">
-                    <EmojiEventsIcon className="top-pinners-title-icon" />
-                    Top Tech Fall Leaders
-                </Typography>
-                <Typography variant="body2" className="top-pinners-subtitle">
-                    {season} Season
-                </Typography>
+                {heading}
                 <Box className="top-pinners-list">
-                    {[...Array(5)].map((_, index) => (
+                    {[...Array(BOARD_SIZE)].map((_, index) => (
                         <Paper key={index} className="top-pinner-card" elevation={0}>
                             <Skeleton variant="circular" width={28} height={28} />
                             <Box className="top-pinner-info">
@@ -37,19 +49,13 @@ const TopTechFalls = ({ topTechFalls, season, isLoading }) => {
         );
     }
 
-    if (!topTechFalls || topTechFalls.length === 0) {
+    if (!rows || rows.length === 0) {
         return (
             <Box className="top-pinners-container">
-                <Typography variant="h5" className="top-pinners-title">
-                    <EmojiEventsIcon className="top-pinners-title-icon" />
-                    Top Tech Fall Leaders
-                </Typography>
-                <Typography variant="body2" className="top-pinners-subtitle">
-                    {season} Season
-                </Typography>
+                {heading}
                 <Paper className="top-pinners-empty" elevation={0}>
                     <Typography variant="body1" color="text.secondary">
-                        No tech fall data available for this season yet.
+                        {emptyText}
                     </Typography>
                 </Paper>
             </Box>
@@ -58,20 +64,10 @@ const TopTechFalls = ({ topTechFalls, season, isLoading }) => {
 
     return (
         <Box className="top-pinners-container">
-            <Typography variant="h5" className="top-pinners-title">
-                <EmojiEventsIcon className="top-pinners-title-icon" />
-                Top Tech Fall Leaders
-            </Typography>
-            <Typography variant="body2" className="top-pinners-subtitle">
-                {season} Season
-            </Typography>
+            {heading}
             <Box className="top-pinners-list">
-                {topTechFalls.map((wrestler, index) => (
-                    <Paper
-                        key={wrestler.wrestler_id || index}
-                        className={`top-pinner-card${getRankClass(index)}`}
-                        elevation={0}
-                    >
+                {rows.map((row, index) => (
+                    <Paper key={row.key} className={`top-pinner-card${getRankClass(index)}`} elevation={0}>
                         <Box className="top-pinner-rank">
                             <Typography variant="body1" className="top-pinner-rank-text">
                                 {index + 1}
@@ -79,18 +75,20 @@ const TopTechFalls = ({ topTechFalls, season, isLoading }) => {
                         </Box>
                         <Box className="top-pinner-info">
                             <Typography variant="body1" className="top-pinner-name">
-                                {wrestler.wrestler_name}
+                                {row.name}
                             </Typography>
-                            <Typography variant="body2" className="top-pinner-record">
-                                {wrestler.wins}W - {wrestler.losses}L
-                            </Typography>
+                            {row.detail && (
+                                <Typography variant="body2" className="top-pinner-record">
+                                    {row.detail}
+                                </Typography>
+                            )}
                         </Box>
-                        <Box className="top-pinner-pins">
+                        <Box className={`top-pinner-pins${wide ? ' wide' : ''}`}>
                             <Typography variant="h5" className="top-pinner-pins-count">
-                                {wrestler.wins_by_tech_fall}
+                                {row.value}
                             </Typography>
                             <Typography variant="caption" className="top-pinner-pins-label">
-                                TECH FALLS
+                                {row.label}
                             </Typography>
                         </Box>
                     </Paper>
@@ -100,4 +98,4 @@ const TopTechFalls = ({ topTechFalls, season, isLoading }) => {
     );
 };
 
-export default TopTechFalls;
+export default Leaderboard;
