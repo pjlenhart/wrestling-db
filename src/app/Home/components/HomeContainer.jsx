@@ -4,11 +4,11 @@ import { getIndividualMatches, getRegularSeasonMatches } from '../../services/ma
 import { getTeamMatches } from '../../services/teamMatchService';
 import { getEvents } from '../../services/widgetService';
 import { seasonStartYear } from '../calendar';
-import { seasonBoards } from '../leaderboards';
+import { careerBoard, seasonBoards } from '../leaderboards';
 import Home from './Home';
 
 const HomeContainer = () => {
-    const [bestRecords, setBestRecords] = useState([]);
+    const [careerLeaders, setCareerLeaders] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [boards, setBoards] = useState(null);
     const [boardsLoading, setBoardsLoading] = useState(true);
@@ -20,19 +20,16 @@ const HomeContainer = () => {
     const [eventsLoading, setEventsLoading] = useState(true);
     const [eventsError, setEventsError] = useState(false);
 
-    // Best Records All Time comes from career stats.
-    const getCareerBoard = async () => {
+    // Best Records All Time comes from career stats. The season lines tell
+    // which seasons each career spans and who is still on the team.
+    const getCareerBoard = async (currentSeason) => {
         try {
             setIsLoading(true);
             const response = await getCareerStats();
-            const careerData = (response?.data || []).filter((record) => record.season === 'Career');
-            const sortedByCareerWins = careerData
-                .sort((a, b) => parseInt(b.wins) - parseInt(a.wins))
-                .slice(0, 5);
-            setBestRecords(sortedByCareerWins);
+            setCareerLeaders(careerBoard(response?.data || [], currentSeason));
         } catch (error) {
             console.error('Error fetching career records:', error);
-            setBestRecords([]);
+            setCareerLeaders([]);
         } finally {
             setIsLoading(false);
         }
@@ -65,7 +62,7 @@ const HomeContainer = () => {
     };
 
     useEffect(() => {
-        getCareerBoard();
+        getCareerBoard(seasonLabel);
         getSeasonBoards(seasonLabel);
     }, [seasonLabel]);
 
@@ -86,7 +83,7 @@ const HomeContainer = () => {
 
     return (
         <Home
-            bestRecords={bestRecords}
+            careerLeaders={careerLeaders}
             isLoading={isLoading}
             boards={boards}
             boardsLoading={boardsLoading}

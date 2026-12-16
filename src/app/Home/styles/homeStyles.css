@@ -288,6 +288,80 @@
     border: 1px solid var(--color-hairline);
 }
 
+/* Full-width boards (Best Records All Time, the tech fall board): a
+   primary rule across the top, and smaller figures between the name and
+   the big number. */
+.top-pinners-container.feature {
+    border-top: 3px solid var(--color-primary);
+}
+
+.top-pinners-container.feature .top-pinners-title {
+    font-size: 1.25rem !important;
+}
+
+.top-pinner-tag {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.0625rem 0.4375rem;
+    border: 1px solid var(--color-primary);
+    border-radius: 999px;
+    color: var(--color-primary);
+    font-family: var(--font-body);
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+    vertical-align: middle;
+}
+
+.top-pinner-stats {
+    display: flex;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.top-pinner-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 68px;
+    text-align: center;
+}
+
+.top-pinner-stat-value {
+    font-family: var(--font-heading) !important;
+    color: var(--color-black) !important;
+    font-weight: 600 !important;
+    font-size: 1rem !important;
+    line-height: 1.2 !important;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Narrow screens: the figures drop to a second line under the name. */
+@media (max-width: 767px) {
+    .top-pinners-container.feature .top-pinner-card {
+        flex-wrap: wrap;
+        row-gap: 0.375rem;
+    }
+
+    /* Three to a line, so the columns stay lined up from row to row. */
+    .top-pinners-container.feature .top-pinner-stats {
+        order: 1;
+        flex-basis: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, max-content);
+        justify-content: start;
+        padding-left: calc(28px + 0.75rem);
+        gap: 0.375rem 1.5rem;
+    }
+
+    .top-pinners-container.feature .top-pinner-stat {
+        min-width: 0;
+        align-items: flex-start;
+        text-align: left;
+    }
+}
+
 /* ===========================================
    INSTAGRAM BANNER
    =========================================== */
