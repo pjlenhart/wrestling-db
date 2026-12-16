@@ -1,5 +1,6 @@
 /**
- * The season leaderboards on the Home page, worked out from the bout lists.
+ * The Home page leaderboards. Best Records All Time comes from career stats;
+ * the season boards are worked out from the bout lists.
  *
  * Career stats give one line per wrestler per season, with no split between
  * boys and girls or varsity and JV. So the boards are built from the bouts
@@ -57,6 +58,11 @@ export function comparePins(a, b) {
     return b.pins - a.pins || compareRecords(a, b);
 }
 
+/** Most tech falls first, then the better record, then name. */
+export function compareTechFalls(a, b) {
+    return b.techFalls - a.techFalls || compareRecords(a, b);
+}
+
 /**
  * Which board a bout belongs to: 'girls', 'jv' or 'varsity'.
  *
@@ -82,18 +88,28 @@ export function boardClassifier(regularSeason = [], individual = [], teamMatches
     };
 }
 
-/** One line per wrestler: { id, name, wins, losses, pins }. */
+/** One line per wrestler: { id, name, wins, losses, pins, techFalls, majors }. */
 function tally(matches) {
     const byWrestler = new Map();
     matches.forEach((match) => {
         const key = match.wrestler_id ?? match.wrestler_name;
         if (!byWrestler.has(key)) {
-            byWrestler.set(key, { id: key, name: match.wrestler_name, wins: 0, losses: 0, pins: 0 });
+            byWrestler.set(key, {
+                id: key,
+                name: match.wrestler_name,
+                wins: 0,
+                losses: 0,
+                pins: 0,
+                techFalls: 0,
+                majors: 0,
+            });
         }
         const line = byWrestler.get(key);
         if (isWin(match)) {
             line.wins += 1;
             if (methodOf(match) === 'Pin') line.pins += 1;
+            if (methodOf(match) === 'Tech Fall') line.techFalls += 1;
+            if (methodOf(match) === 'Major Decision') line.majors += 1;
         } else if (match.match_result === 'Loss') {
             line.losses += 1;
         }
@@ -104,9 +120,10 @@ function tally(matches) {
 /**
  * The season's boards.
  *
- * Pin leaders are by gender across varsity and JV, as boys and girls. Best
- * records are by team: varsity boys, JV, girls. A wrestler needs a win to be
- * on a records board and a pin to be on a pin board.
+ * Pin leaders and best records are by team: varsity boys, JV, girls. The tech
+ * fall board takes every bout of the season, whichever team it was for. A
+ * wrestler needs a win to be on a records board, a pin to be on a pin board
+ * and a tech fall to be on the tech fall board.
  */
 export function seasonBoards({ regularSeason = [], individual = [], teamMatches = [], season }) {
     const inSeason = (match) => match.season === season;
@@ -115,17 +132,67 @@ export function seasonBoards({ regularSeason = [], individual = [], teamMatches 
     const boardOf = boardClassifier(duals, tournaments, teamMatches);
     const bouts = [...duals, ...tournaments];
 
-    const on = (...boards) => bouts.filter((match) => boards.includes(boardOf(match)));
+    const on = (board) => bouts.filter((match) => boardOf(match) === board);
     const pinLeaders = (matches) =>
         tally(matches).filter((w) => w.pins > 0).sort(comparePins).slice(0, BOARD_SIZE);
     const bestRecords = (matches) =>
         tally(matches).filter((w) => w.wins > 0).sort(compareRecords).slice(0, BOARD_SIZE);
 
     return {
-        boysPins: pinLeaders(on('varsity', 'jv')),
+        varsityPins: pinLeaders(on('varsity')),
+        jvPins: pinLeaders(on('jv')),
         girlsPins: pinLeaders(on('girls')),
         varsityRecords: bestRecords(on('varsity')),
         jvRecords: bestRecords(on('jv')),
         girlsRecords: bestRecords(on('girls')),
+        techFalls: tally(bouts)
+            .filter((w) => w.techFalls > 0)
+            .sort(compareTechFalls)
+            .slice(0, BOARD_SIZE),
     };
+}
+
+const SEASON_LABEL = /^(\d{4})-(\d{4})$/;
+
+/**
+ * Best Records All Time, from career stats: the most career wins, then the
+ * fewest losses. Each line carries the career's bonus wins and team points,
+ * and the seasons it spans: { id, name, wins, losses, pins, techFalls,
+ * majors, teamPoints, seasons, firstYear, lastYear, active }. A wrestler is
+ * active if they have a line for the current season.
+ *
+ * Bouts outside the season window have season null in career stats; they
+ * count in the career line but not as a season.
+ */
+export function careerBoard(careerStats = [], currentSeason) {
+    const seasonsOf = new Map();
+    careerStats.forEach((row) => {
+        if (!SEASON_LABEL.test(row.season || '')) return;
+        if (!seasonsOf.has(row.wrestler_id)) seasonsOf.set(row.wrestler_id, new Set());
+        seasonsOf.get(row.wrestler_id).add(row.season);
+    });
+    const num = (value) => parseInt(value, 10) || 0;
+
+    return careerStats
+        .filter((row) => row.season === 'Career')
+        .map((row) => {
+            const seasons = [...(seasonsOf.get(row.wrestler_id) || [])].sort();
+            const years = seasons.map((label) => label.match(SEASON_LABEL));
+            return {
+                id: row.wrestler_id,
+                name: row.wrestler_name,
+                wins: num(row.wins),
+                losses: num(row.losses),
+                pins: num(row.wins_by_pin),
+                techFalls: num(row.wins_by_tech_fall),
+                majors: num(row.wins_by_major_decision),
+                teamPoints: num(row.team_points_earned),
+                seasons: seasons.length,
+                firstYear: years.length ? num(years[0][1]) : null,
+                lastYear: years.length ? num(years[years.length - 1][2]) : null,
+                active: seasons.includes(currentSeason),
+            };
+        })
+        .sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name))
+        .slice(0, BOARD_SIZE);
 }

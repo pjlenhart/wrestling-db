@@ -6,7 +6,6 @@ import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
 import Link from '@mui/material/Link';
 import '../styles/homeStyles.css';
-import BestRecords from './BestRecords';
 import Leaderboard from './Leaderboard';
 import EventCalendar from './EventCalendar';
 import beast from '../images/beast_otw-big.png';
@@ -29,17 +28,60 @@ const pinRows = (wrestlers = []) =>
         label: 'PINS',
     }));
 
+const winPct = (w) => `${Math.round((100 * w.wins) / (w.wins + w.losses || 1))}%`;
+// Bonus % is the share of wins that earned bonus points: pins, tech falls
+// and majors.
+const bonusPct = (w) => `${Math.round((100 * (w.pins + w.techFalls + w.majors)) / (w.wins || 1))}%`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// The feature board: career record, plus how the wins came and the seasons
+// the career spans ('4 seasons · 2023–now' for a wrestler still on the team).
+const careerRows = (wrestlers = []) =>
+    wrestlers.map((w) => ({
+        key: w.id,
+        name: w.name,
+        tag: w.active ? 'Active' : null,
+        detail: w.seasons
+            ? `${plural(w.seasons, 'season')} · ${w.firstYear}–${w.active ? 'now' : w.lastYear}`
+            : null,
+        stats: [
+            { label: 'Win %', value: winPct(w) },
+            { label: 'Pins', value: w.pins },
+            { label: 'Tech Falls', value: w.techFalls },
+            { label: 'Majors', value: w.majors },
+            { label: 'Bonus %', value: bonusPct(w) },
+            { label: 'Team Pts', value: w.teamPoints },
+        ],
+        value: `${w.wins}-${w.losses}`,
+        label: 'RECORD',
+    }));
+
+// Tech % is the share of wins that came by tech fall.
+const techFallRows = (wrestlers = []) =>
+    wrestlers.map((w) => ({
+        key: w.id,
+        name: w.name,
+        stats: [
+            { label: 'Record', value: `${w.wins}-${w.losses}` },
+            { label: 'Tech %', value: `${Math.round((100 * w.techFalls) / w.wins)}%` },
+        ],
+        value: w.techFalls,
+        label: 'TECH FALLS',
+    }));
+
 const recordRows = (wrestlers = []) =>
     wrestlers.map((w) => ({
         key: w.id,
         name: w.name,
-        detail: `${Math.round((100 * w.wins) / (w.wins + w.losses))}% wins`,
+        // Non-breaking spaces: a narrow board wraps at the dot, never
+        // between a figure and its word.
+        detail: `${winPct(w)}\u00a0wins · ${bonusPct(w)}\u00a0bonus`,
         value: `${w.wins}-${w.losses}`,
         label: 'RECORD',
     }));
 
 const Home = ({
-    bestRecords,
+    careerLeaders,
     isLoading,
     boards,
     boardsLoading,
@@ -133,18 +175,39 @@ const Home = ({
 
             {/* Main Content */}
             <Container maxWidth="lg" className="home-main-content">
-                {/* Leaderboards: all-time records and this season's pin leaders */}
+                {/* The feature board: best career records of all time. */}
+                <Grid container spacing={3} className="stats-row">
+                    <Grid item xs={12}>
+                        <Leaderboard
+                            title="Best Records All Time"
+                            subtitle="Career records · most wins"
+                            rows={careerRows(careerLeaders)}
+                            isLoading={isLoading}
+                            emptyText="No career record data available yet."
+                            wide
+                            feature
+                        />
+                    </Grid>
+                </Grid>
+
+                {/* This season's pin leaders, by team. */}
                 <Grid container spacing={3} className="stats-row">
                     <Grid item xs={12} md={4}>
-                        <BestRecords bestRecords={bestRecords} isLoading={isLoading} />
+                        <Leaderboard
+                            title="Varsity Boys Pin Leaders"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={pinRows(boards?.varsityPins)}
+                            isLoading={boardsLoading}
+                            emptyText="No varsity boys' pins recorded this season yet."
+                        />
                     </Grid>
                     <Grid item xs={12} md={4}>
                         <Leaderboard
-                            title="Boys Pin Leaders"
+                            title="JV Pin Leaders"
                             subtitle={`${seasonLabel} Season`}
-                            rows={pinRows(boards?.boysPins)}
+                            rows={pinRows(boards?.jvPins)}
                             isLoading={boardsLoading}
-                            emptyText="No boys' pins recorded this season yet."
+                            emptyText="No JV pins recorded this season yet."
                         />
                     </Grid>
                     <Grid item xs={12} md={4}>
@@ -190,6 +253,20 @@ const Home = ({
                             isLoading={boardsLoading}
                             emptyText="No girls' bouts recorded this season yet."
                             wide
+                        />
+                    </Grid>
+                </Grid>
+
+                {/* This season's tech falls, every team together. */}
+                <Grid container spacing={3} className="stats-row">
+                    <Grid item xs={12}>
+                        <Leaderboard
+                            title="Nicolas Toung Tech Fall Leaderboard™"
+                            subtitle={`${seasonLabel} Season`}
+                            rows={techFallRows(boards?.techFalls)}
+                            isLoading={boardsLoading}
+                            emptyText="No tech falls recorded this season yet."
+                            feature
                         />
                     </Grid>
                 </Grid>

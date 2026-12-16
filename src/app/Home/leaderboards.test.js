@@ -1,4 +1,4 @@
-import { compareRecords, recordScore, seasonBoards } from './leaderboards';
+import { careerBoard, compareRecords, recordScore, seasonBoards } from './leaderboards';
 
 const SEASON = '2026-2027';
 let nextId = 1;
@@ -62,7 +62,9 @@ describe('season boards', () => {
     const boards = seasonBoards({ regularSeason, individual, teamMatches, season: SEASON });
 
     test('each bout goes on the board of the team it was wrestled for', () => {
-        expect(boards.varsityRecords).toEqual([{ id: 1, name: 'Keaton B', wins: 3, losses: 1, pins: 3 }]);
+        expect(boards.varsityRecords.map((w) => [w.name, w.wins, w.losses, w.pins])).toEqual([
+            ['Keaton B', 3, 1, 3],
+        ]);
         expect(boards.jvRecords.map((w) => [w.name, w.wins, w.losses])).toEqual([
             ['Locklin P', 3, 1],
             ['Keaton B', 1, 0],
@@ -70,11 +72,76 @@ describe('season boards', () => {
         expect(boards.girlsRecords.map((w) => [w.name, w.wins, w.losses])).toEqual([['Ryleigh D', 3, 0]]);
     });
 
-    test('pin leaders are boys (varsity and JV together) and girls', () => {
-        expect(boards.boysPins.map((w) => [w.name, w.pins])).toEqual([
-            ['Keaton B', 3],
-            ['Locklin P', 3],
-        ]);
+    test('pin leaders are by team: varsity boys, JV, girls', () => {
+        expect(boards.varsityPins.map((w) => [w.name, w.pins])).toEqual([['Keaton B', 3]]);
+        expect(boards.jvPins.map((w) => [w.name, w.pins])).toEqual([['Locklin P', 3]]);
         expect(boards.girlsPins.map((w) => [w.name, w.pins])).toEqual([['Ryleigh D', 3]]);
+    });
+
+    test('the tech fall board takes every team, most tech falls first', () => {
+        const tech = { match_stats: { method_of_result: 'Tech Fall' } };
+        const tf = seasonBoards({
+            regularSeason: [
+                ...regularSeason,
+                ...wins(keaton, 1, tech),
+                ...wins(locklin, 2, { team_match_id: 2, ...tech }),
+                ...wins(ryleigh, 1, { team_match_id: 3, weight_class: 135, ...tech }),
+                bout(ryleigh, 'Win', { season: '2025-2026', ...tech }), // last season
+            ],
+            individual,
+            teamMatches,
+            season: SEASON,
+        }).techFalls;
+        expect(tf.map((w) => [w.name, w.techFalls, w.wins, w.losses])).toEqual([
+            ['Locklin P', 2, 5, 1],
+            ['Ryleigh D', 1, 4, 0], // 4-0 beats Keaton's 5-1
+            ['Keaton B', 1, 5, 1],
+        ]);
+        expect(boards.techFalls).toEqual([]);
+    });
+});
+
+describe('best records all time', () => {
+    const row = (id, name, season, wins, losses, extra = {}) => ({
+        wrestler_id: id,
+        wrestler_name: name,
+        season,
+        wins: String(wins),
+        losses: String(losses),
+        wins_by_pin: '0',
+        wins_by_tech_fall: '0',
+        wins_by_major_decision: '0',
+        team_points_earned: '0',
+        ...extra,
+    });
+    const stats = [
+        row(1, 'Jacob B', 'Career', 98, 44, { wins_by_pin: '43', team_points_earned: '433' }),
+        row(1, 'Jacob B', '2021-2022', 20, 10),
+        row(1, 'Jacob B', '2024-2025', 30, 10),
+        row(1, 'Jacob B', null, 2, 1), // off-season bouts: not a season
+        row(2, 'Nick T', 'Career', 72, 31, { wins_by_tech_fall: '22' }),
+        row(2, 'Nick T', '2023-2024', 20, 10),
+        row(2, 'Nick T', '2026-2027', 9, 2),
+        row(3, 'Ryan D', 'Career', 72, 24),
+    ];
+    const board = careerBoard(stats, '2026-2027');
+
+    test('most career wins first, then fewer losses', () => {
+        expect(board.map((w) => w.name)).toEqual(['Jacob B', 'Ryan D', 'Nick T']);
+    });
+
+    test('each career carries its bonus wins and the seasons it spans', () => {
+        expect(board[0]).toMatchObject({
+            wins: 98,
+            losses: 44,
+            pins: 43,
+            teamPoints: 433,
+            seasons: 2,
+            firstYear: 2021,
+            lastYear: 2025,
+            active: false,
+        });
+        expect(board[2]).toMatchObject({ techFalls: 22, seasons: 2, firstYear: 2023, active: true });
+        expect(board[1]).toMatchObject({ seasons: 0, firstYear: null, active: false });
     });
 });
