@@ -19,7 +19,7 @@ const MatchContainer = () => {
             setMatches(data);
         } catch (error) {
             console.error('Error fetching team matches:', error);
-            setError('Failed to load team matches. Please try again later.');
+            setError('Failed to load dual meets. Please try again later.');
             setMatches([]);
         } finally {
             setIsLoading(false);
