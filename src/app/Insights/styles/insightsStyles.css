@@ -1,0 +1,764 @@
+/* ===========================================
+   Insights page
+   Maroon (--color-primary) is us; the warm grays are the opponent.
+   =========================================== */
+
+.insights-page {
+    --ins-us: var(--color-primary, #800000);
+    --ins-us-soft: #c9878c;
+    --ins-them: #6f676a;
+    --ins-them-soft: #b0a8aa;
+    --ins-neutral: #e4e0e1;
+    --ins-ink: #1f1f23;
+    --ins-ink-2: #55555c;
+    --ins-ink-3: #7a7a82;
+    --ins-line: rgba(16, 16, 20, 0.08);
+}
+
+.ins-content {
+    padding-top: var(--spacing-lg) !important;
+}
+
+/* ---------- Live status ---------- */
+.ins-live {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: var(--spacing-lg);
+    font-family: 'Barlow', sans-serif;
+    color: var(--ins-ink-2);
+    font-size: 0.9375rem;
+}
+
+.ins-live-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.1875rem 0.625rem;
+    border-radius: 999px;
+    background: var(--color-positive-surface, rgba(47, 107, 79, 0.07));
+    color: var(--color-positive, #2f6b4f);
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.ins-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: ins-pulse 2s ease-in-out infinite;
+}
+
+@keyframes ins-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+.ins-live-text {
+    font-weight: 600;
+    color: var(--ins-ink);
+}
+
+.ins-live-checked {
+    font-weight: 400;
+    color: var(--ins-ink-3);
+}
+
+.ins-live-refresh {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-hairline-strong, rgba(16, 16, 20, 0.14));
+    background: #fff;
+    color: var(--ins-ink-2);
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 0.8125rem;
+    cursor: pointer;
+}
+
+.ins-live-refresh:hover:not(:disabled) {
+    color: var(--ins-us);
+    border-color: rgba(128, 0, 0, 0.35);
+}
+
+.ins-live-refresh:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+.ins-live-refresh .is-spinning {
+    animation: ins-spin 0.9s linear infinite;
+}
+
+@keyframes ins-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* ---------- Tabs ---------- */
+.ins-tabs {
+    margin-bottom: var(--spacing-lg);
+}
+
+/* ---------- Text ---------- */
+.ins-lead {
+    margin-bottom: var(--spacing-lg);
+}
+
+.ins-lead p {
+    margin: 0;
+    font-family: 'Barlow', sans-serif;
+    font-size: 1.1875rem;
+    line-height: 1.45;
+    color: var(--ins-ink);
+    max-width: 60ch;
+}
+
+.ins-nowrap {
+    white-space: nowrap;
+}
+
+.ins-small {
+    margin: 0.75rem 0 0;
+    font-size: 0.875rem;
+    color: var(--ins-ink-3);
+}
+
+.ins-note {
+    display: flex;
+    gap: 0.5rem;
+    margin: 0.875rem 0 0;
+    padding: 0.625rem 0.75rem;
+    border-radius: 10px;
+    background: var(--color-surface-subtle, #f7f7f8);
+    color: var(--ins-ink-2);
+    font-size: 0.875rem;
+    line-height: 1.45;
+}
+
+.ins-note-icon {
+    flex-shrink: 0;
+    font-size: 1.125rem !important;
+    color: var(--ins-ink-3);
+    margin-top: 0.0625rem;
+}
+
+.ins-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.ins-loading,
+.ins-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 3rem 1rem;
+    text-align: center;
+    color: var(--ins-ink-2);
+    font-family: 'Barlow', sans-serif;
+    font-size: 1.0625rem;
+}
+
+/* ---------- Cards and layout ---------- */
+.ins-card {
+    background: #fff;
+    border: 1px solid var(--ins-line);
+    border-radius: 16px;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+    padding: 1.25rem 1.375rem 1.375rem;
+    margin-bottom: var(--spacing-lg);
+    min-width: 0;
+}
+
+.ins-card-head {
+    margin-bottom: 0.875rem;
+}
+
+.ins-card-title {
+    margin: 0;
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 1.1875rem;
+    color: var(--ins-ink);
+}
+
+.ins-card-sub {
+    margin: 0.25rem 0 0;
+    font-size: 0.875rem;
+    color: var(--ins-ink-3);
+    line-height: 1.4;
+}
+
+.ins-subhead {
+    margin: 0 0 0.5rem;
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ins-ink-3);
+}
+
+.ins-grid-2,
+.ins-grid-3 {
+    display: grid;
+    gap: var(--spacing-lg);
+}
+
+.ins-grid-2 > .ins-card {
+    margin-bottom: 0;
+}
+
+.ins-grid-2 {
+    margin-bottom: var(--spacing-lg);
+}
+
+@media (min-width: 900px) {
+    .ins-grid-2 {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .ins-grid-3 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+}
+
+/* ---------- Tiles ---------- */
+.ins-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+    margin-bottom: var(--spacing-lg);
+}
+
+@media (min-width: 900px) {
+    .ins-tiles {
+        grid-template-columns: repeat(4, 1fr);
+        gap: var(--spacing-lg);
+    }
+}
+
+.ins-tile {
+    background: #fff;
+    border: 1px solid var(--ins-line);
+    border-radius: 14px;
+    padding: 0.875rem 1rem;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+}
+
+.ins-tile-label {
+    font-family: 'Barlow', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ins-ink-3);
+}
+
+.ins-tile-value {
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 2rem;
+    line-height: 1.15;
+    color: var(--ins-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.ins-tile-detail {
+    font-size: 0.8125rem;
+    color: var(--ins-ink-2);
+}
+
+/* ---------- Team cards (Summary) ---------- */
+.ins-team-cards {
+    display: grid;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+}
+
+@media (min-width: 900px) {
+    .ins-team-cards {
+        grid-template-columns: repeat(3, 1fr);
+        gap: var(--spacing-lg);
+    }
+}
+
+.ins-team-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1px solid var(--ins-line);
+    border-top: 4px solid var(--ins-us);
+    border-radius: 16px;
+    padding: 1rem 1.125rem 1.125rem;
+    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.08));
+    cursor: pointer;
+    font: inherit;
+    color: inherit;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.ins-team-card:hover {
+    box-shadow: var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08));
+    transform: translateY(-1px);
+}
+
+.ins-team-card:focus-visible {
+    outline: 2px solid var(--ins-us);
+    outline-offset: 2px;
+}
+
+.ins-team-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.ins-team-card-name {
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 1.0625rem;
+    color: var(--ins-ink);
+}
+
+.ins-team-card-go {
+    color: var(--ins-ink-3);
+}
+
+.ins-team-card-main {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0.75rem;
+}
+
+.ins-team-card-value {
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 2.25rem;
+    line-height: 1.1;
+    color: var(--ins-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.ins-team-card-unit {
+    color: var(--ins-ink-3);
+    font-size: 0.875rem;
+}
+
+.ins-team-card-stats {
+    margin: 0;
+    display: grid;
+    gap: 0.375rem;
+    border-top: 1px solid var(--ins-line);
+    padding-top: 0.75rem;
+}
+
+.ins-team-card-stats > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    font-size: 0.875rem;
+}
+
+.ins-team-card-stats dt {
+    font-weight: 400;
+    color: var(--ins-ink-3);
+}
+
+.ins-team-card-stats dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--ins-ink);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Findings ---------- */
+.ins-points {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 0.75rem;
+}
+
+.ins-point {
+    position: relative;
+    padding-left: 1rem;
+    line-height: 1.5;
+    color: var(--ins-ink-2);
+    font-size: 0.9375rem;
+}
+
+.ins-point::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.55em;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ins-us);
+}
+
+.ins-point strong {
+    color: var(--ins-ink);
+}
+
+/* ---------- Tables ---------- */
+.ins-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--ins-line);
+    border-radius: 12px;
+}
+
+.ins-table-wrap + .ins-table-wrap {
+    margin-top: 1rem;
+}
+
+.ins-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.ins-table th {
+    background: var(--color-surface-subtle, #f7f7f8);
+    color: var(--ins-ink-3);
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    text-align: center;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--ins-line);
+    white-space: nowrap;
+}
+
+.ins-table td {
+    padding: 0.625rem 0.75rem;
+    text-align: center;
+    color: var(--ins-ink);
+    border-bottom: 1px solid var(--ins-line);
+    white-space: nowrap;
+}
+
+.ins-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.ins-table tbody tr:hover td {
+    background: rgba(128, 0, 0, 0.025);
+}
+
+.ins-table .is-left {
+    text-align: left;
+}
+
+/* The first column stays in view while the rest scroll sideways. */
+.ins-table th:first-child,
+.ins-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+}
+
+.ins-table td:first-child {
+    background: #fff;
+    font-weight: 600;
+}
+
+.ins-table th:first-child {
+    z-index: 2;
+}
+
+.ins-table-empty {
+    color: var(--ins-ink-3) !important;
+    font-weight: 400 !important;
+    text-align: center !important;
+}
+
+.ins-link {
+    color: var(--ins-us) !important;
+    text-decoration: none;
+}
+
+.ins-link:hover {
+    text-decoration: underline;
+}
+
+.ins-meet-opponents {
+    display: block;
+    min-width: 13rem;
+    max-width: 22rem;
+    white-space: normal;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: var(--ins-ink-3);
+}
+
+.ins-meet-date {
+    color: var(--ins-ink-3);
+    font-weight: 400;
+    margin-right: 0.25rem;
+}
+
+/* ---------- First-score chart ---------- */
+.ins-fs {
+    margin: 0;
+}
+
+.ins-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+    color: var(--ins-ink-2);
+}
+
+.ins-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.ins-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    background: var(--ins-neutral);
+}
+
+.ins-swatch.is-us { background: var(--ins-us); }
+.ins-swatch.is-us-soft { background: var(--ins-us-soft); }
+.ins-swatch.is-them { background: var(--ins-them); }
+.ins-swatch.is-them-soft { background: var(--ins-them-soft); }
+
+.ins-fs-plot {
+    position: relative;
+    display: grid;
+    gap: 1.125rem;
+}
+
+.ins-fs-row {
+    display: grid;
+    grid-template-columns: 7.5rem 1fr;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.ins-fs-team {
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    color: var(--ins-ink);
+}
+
+.ins-fs-bars {
+    position: relative;
+    display: grid;
+    gap: 4px;
+}
+
+.ins-fs-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 24px;
+    /* the value sits just past the bar's end */
+    padding-right: 7.5rem;
+}
+
+.ins-fs-bar {
+    height: 22px;
+    border-radius: 0 4px 4px 0;
+    flex-shrink: 0;
+}
+
+.ins-fs-bar.is-us { background: var(--ins-us); }
+.ins-fs-bar.is-them { background: var(--ins-them-soft); }
+
+.ins-fs-value {
+    white-space: nowrap;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--ins-ink);
+    font-size: 0.9375rem;
+}
+
+.ins-fs-rec {
+    font-weight: 400;
+    color: var(--ins-ink-3);
+}
+
+/* The 50% line: the bars' track runs from 7.5rem + gap to the end minus the label room. */
+.ins-fs-mid {
+    position: absolute;
+    top: -0.5rem;
+    bottom: -1.25rem;
+    left: calc(7.5rem + 0.75rem + (100% - 7.5rem - 0.75rem - 7.5rem) / 2);
+    border-left: 1.5px dashed var(--ins-ink-3);
+    pointer-events: none;
+}
+
+.ins-fs-mid span {
+    position: absolute;
+    bottom: 0;
+    left: 0.25rem;
+    font-size: 0.75rem;
+    color: var(--ins-ink-3);
+    white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+    .ins-fs-row {
+        grid-template-columns: 1fr;
+        gap: 0.375rem;
+    }
+
+    .ins-fs-bar-row {
+        padding-right: 6.5rem;
+    }
+
+    .ins-fs-mid {
+        left: calc((100% - 6.5rem) / 2);
+    }
+}
+
+/* ---------- After a takedown ---------- */
+.ins-after-team .ins-after + .ins-after {
+    margin-top: 1rem;
+}
+
+.ins-after-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.375rem;
+}
+
+.ins-after-label {
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    color: var(--ins-ink);
+}
+
+.ins-after-n {
+    font-size: 0.8125rem;
+    color: var(--ins-ink-3);
+}
+
+.ins-share {
+    display: flex;
+    gap: 2px;
+    height: 16px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.ins-share-part {
+    min-width: 3px;
+    background: var(--ins-neutral);
+}
+
+.ins-share-part.is-us { background: var(--ins-us); }
+.ins-share-part.is-us-soft { background: var(--ins-us-soft); }
+.ins-share-part.is-them { background: var(--ins-them); }
+.ins-share-part.is-them-soft { background: var(--ins-them-soft); }
+
+.ins-after-keys {
+    list-style: none;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    display: grid;
+    gap: 0.25rem;
+    font-size: 0.875rem;
+    color: var(--ins-ink-2);
+}
+
+.ins-after-keys li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.ins-after-keys strong {
+    margin-left: auto;
+    color: var(--ins-ink);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- How counted ---------- */
+.ins-how {
+    margin-top: var(--spacing-xl);
+    padding: 1rem 1.25rem;
+    border-radius: 14px;
+    background: var(--color-surface-subtle, #f7f7f8);
+    color: var(--ins-ink-2);
+    font-size: 0.9375rem;
+}
+
+.ins-how summary {
+    cursor: pointer;
+    font-family: 'Barlow', sans-serif;
+    font-weight: 600;
+    color: var(--ins-ink);
+}
+
+.ins-how ul {
+    margin: 0.75rem 0 0;
+    padding-left: 1.25rem;
+    display: grid;
+    gap: 0.375rem;
+    line-height: 1.5;
+}
+
+@media (max-width: 599px) {
+    .ins-card {
+        padding: 1rem;
+        border-radius: 14px;
+    }
+
+    .ins-lead p {
+        font-size: 1.0625rem;
+    }
+
+    .ins-tile-value {
+        font-size: 1.625rem;
+    }
+
+    .ins-table {
+        font-size: 0.875rem;
+    }
+
+    .ins-table th,
+    .ins-table td {
+        padding: 0.5rem 0.625rem;
+    }
+
+    .ins-live-refresh {
+        margin-left: 0;
+    }
+}

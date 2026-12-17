@@ -21,6 +21,7 @@ import ScoresheetWorkspaceContainer from './app/LiveScoresheet/ScoresheetWorkspa
 import ScoresheetLogin from './app/LiveScoresheet/components/ScoresheetLogin';
 import NewTournamentContainer from './app/LiveScoresheet/NewTournamentContainer';
 import TournamentWorkspaceContainer from './app/LiveScoresheet/TournamentWorkspaceContainer';
+import InsightsContainer from './app/Insights/components/InsightsContainer';
 
 function App() {
     return (
@@ -39,6 +40,7 @@ function App() {
                     component={SeasonPageContainer}
                 />
                 <Route path="/matches" exact component={MatchContainer} />
+                <Route path="/insights" exact component={InsightsContainer} />
                 <Route path="/schools" exact component={SchoolContainer} />
                 <Route path="/records" exact component={RecordsContainer} />
                 <Route

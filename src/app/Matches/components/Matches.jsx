@@ -31,7 +31,7 @@ const Matches = (props) => {
         <Box className="modern-page">
             <PageHero 
                 title="Dual Meet Results" 
-                subtitle="Team match results and scores from all seasons"
+                subtitle="Dual meet results and scores from all seasons"
             />
             
             <Container maxWidth="lg" className="page-content">

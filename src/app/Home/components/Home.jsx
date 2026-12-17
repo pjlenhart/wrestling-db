@@ -17,6 +17,9 @@ import SearchIcon from '@mui/icons-material/Search';
 import GroupsIcon from '@mui/icons-material/Groups';
 import PlaylistPlayIcon from '@mui/icons-material/PlaylistPlay';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import InsightsIcon from '@mui/icons-material/Insights';
+import AssignmentIcon from '@mui/icons-material/Assignment';
+import SchoolIcon from '@mui/icons-material/School';
 import InstagramIcon from '@mui/icons-material/Instagram';
 
 const pinRows = (wrestlers = []) =>
@@ -93,10 +96,16 @@ const Home = ({
 }) => {
     const quickLinks = [
         {
-            title: 'Team Matches',
-            description: 'View all team match results and scores',
+            title: 'Dual Meets',
+            description: 'View all dual meet results and scores',
             icon: <SportsKabaddiIcon />,
             link: '/matches',
+        },
+        {
+            title: 'Insights',
+            description: 'What the data says this season, live',
+            icon: <InsightsIcon />,
+            link: '/insights',
         },
         {
             title: 'Seasons',
@@ -127,6 +136,18 @@ const Home = ({
             description: 'Browse curated match collections',
             icon: <PlaylistPlayIcon />,
             link: '/matchPlaylists',
+        },
+        {
+            title: 'Scoresheets',
+            description: 'Every scored dual and tournament bout',
+            icon: <AssignmentIcon />,
+            link: '/scoresheet',
+        },
+        {
+            title: 'School Directory',
+            description: 'MPSSAA regions and divisions',
+            icon: <SchoolIcon />,
+            link: '/schools',
         },
     ];
 

@@ -1,0 +1,247 @@
+import {
+    afterTakedown,
+    buildBouts,
+    compareSeasons,
+    firstPeriodFalls,
+    firstScore,
+    leads,
+    periodStarts,
+    previousSeason,
+    priorWrestlers,
+    sameDateIn,
+    seasonInsights,
+    trimSheet,
+    weightBands,
+    TEAMS,
+} from './insights';
+import { meetName, rec, signed1 } from './format';
+import { sheetListSignature } from './insightsData';
+
+const SEASON = '2026-2027';
+
+const ev = (side, token, period = 1) => ({ side: side === 'u' ? 'ours' : 'theirs', token, period: String(period) });
+
+const stats = (over = {}) => ({
+    method_of_result: 'Pin',
+    period: '1st',
+    has_breakdown: true,
+    takedowns_for: 0,
+    takedowns_against: 0,
+    ...over,
+});
+
+let nextId = 1;
+const bout = (over) => ({
+    match_id: nextId,
+    id: nextId++,
+    season: SEASON,
+    match_date: '2026-12-08',
+    match_result: 'Win',
+    weight_class: 150,
+    wrestler_id: 1,
+    wrestler_name: 'Al A',
+    team_match_id: 1,
+    scoresheet_id: 10,
+    match_stats: stats(),
+    ...over,
+});
+
+const teamMatches = [
+    { team_match_id: 1, season: SEASON, match_date: '2026-12-08', opponent_school: 'Carver', team_result: 'Win', team_score: 60, opponent_score: 10 },
+    { team_match_id: 2, season: SEASON, match_date: '2026-12-08', opponent_school: 'Carver (Girls)', team_result: 'Loss', team_score: 20, opponent_score: 50 },
+    { team_match_id: 3, season: SEASON, match_date: '2026-12-11', opponent_school: 'Dundalk (JV)', team_result: 'Win', team_score: 40, opponent_score: 30 },
+    { team_match_id: 9, season: '2025-2026', match_date: '2025-12-09', opponent_school: 'Carver', team_result: 'Win', team_score: 50, opponent_score: 20 },
+    { team_match_id: 24, season: SEASON, match_date: '2026-12-05', opponent_school: 'Tournament', team_result: 'Win' },
+];
+
+// Dual sheet 10 (varsity Carver): 150 we take down and pin; 157 they take
+// down and pin; 165 a forfeit. Sheet 11 (girls Carver): 105 a penalty point
+// first, then their takedown, our escape, our takedown, our pin in the 2nd.
+// Sheet 12 (JV Dundalk): 138 we score first, then get reversed and pinned.
+const sheets = {
+    10: trimSheet({
+        scoresheet_id: 10,
+        kind: 'dual',
+        bouts: JSON.stringify([
+            { weight: 150, events: [ev('u', 'T3'), ev('u', 'Pin')] },
+            { weight: 157, events: [ev('t', 'T3'), ev('t', 'Pin')] },
+            { weight: 165, events: [] },
+        ]),
+    }),
+    11: trimSheet({
+        scoresheet_id: 11,
+        kind: 'dual',
+        bouts: [
+            {
+                weight: 105,
+                events: [ev('u', 'P1'), ev('t', 'T3'), ev('u', 'E1'), ev('u', 'T3', 2), ev('u', 'Pin', 2)],
+            },
+        ],
+    }),
+    12: trimSheet({
+        scoresheet_id: 12,
+        kind: 'dual',
+        bouts: [{ weight: 138, events: [ev('u', 'T3'), ev('t', 'R2'), ev('t', 'Pin')] }],
+    }),
+    20: trimSheet({
+        scoresheet_id: 20,
+        kind: 'tournament',
+        bouts: [{ weight: 150, matchId: 500, events: [ev('t', 'T3'), ev('u', 'E1'), ev('u', 'T3', 2), ev('t', 'E1', 2), ev('u', 'N2', 3)] }],
+    }),
+};
+
+const regularSeason = [
+    bout({ weight_class: 150, match_stats: stats({ takedowns_for: 1 }) }),
+    bout({ weight_class: 157, wrestler_id: 2, wrestler_name: 'Bo B', match_result: 'Loss', match_stats: stats({ takedowns_against: 1 }) }),
+    bout({ weight_class: 165, wrestler_id: 3, wrestler_name: 'Cy C', match_stats: stats({ method_of_result: 'Forfeit', period: null }) }),
+    bout({ weight_class: 105, wrestler_id: 4, wrestler_name: 'Di D', team_match_id: 2, scoresheet_id: 11, match_stats: stats({ period: '2nd', takedowns_for: 1, takedowns_against: 1 }) }),
+    bout({ weight_class: 138, wrestler_id: 5, wrestler_name: 'Ed E', team_match_id: 3, scoresheet_id: 12, match_date: '2026-12-11', match_result: 'Loss' }),
+    // Last season, same date window and after it.
+    bout({ season: '2025-2026', match_date: '2025-12-09', team_match_id: 9, scoresheet_id: null, wrestler_id: 2, wrestler_name: 'Bo B', match_stats: stats({ takedowns_for: 2 }) }),
+    bout({ season: '2025-2026', match_date: '2026-01-20', team_match_id: 9, scoresheet_id: null, wrestler_id: 2, wrestler_name: 'Bo B', match_result: 'Loss' }),
+];
+
+const individual = [
+    bout({
+        match_id: 500,
+        team_match_id: 24,
+        scoresheet_id: 20,
+        match_date: '2026-12-05',
+        match_stats: stats({ method_of_result: 'Minor Decision', period: '3rd', tournament: 'Knightmare', total_points_for: 6, total_points_against: 5 }),
+    }),
+];
+
+const build = () => buildBouts({ regularSeason, individual, teamMatches, sheets, season: SEASON });
+const byName = (bouts, name, date) => bouts.find((b) => b.name === name && (!date || b.date === date));
+
+describe('buildBouts', () => {
+    it('puts each bout on its team and finds its scoresheet events', () => {
+        const bouts = build();
+        expect(bouts).toHaveLength(6);
+        expect(byName(bouts, 'Al A', '2026-12-08').team).toBe('varsity');
+        expect(byName(bouts, 'Di D').team).toBe('girls');
+        expect(byName(bouts, 'Ed E').team).toBe('jv');
+        expect(byName(bouts, 'Bo B').events.map((e) => e.token)).toEqual(['T3', 'Pin']);
+        // The tournament bout is matched to its sheet by match id.
+        const tourney = byName(bouts, 'Al A', '2026-12-05');
+        expect(tourney.src).toBe('tournament');
+        expect(tourney.events).toHaveLength(5);
+        expect(byName(bouts, 'Cy C').wrestled).toBe(false);
+    });
+});
+
+describe('the scoring-order numbers', () => {
+    it('skips penalty points when asking who scored first', () => {
+        const bouts = build();
+        const girls = bouts.filter((b) => b.team === 'girls');
+        // Di D's first point was a penalty point; the first real score was theirs.
+        expect(firstScore(girls)).toEqual({ us: { w: 0, l: 0 }, them: { w: 1, l: 0 } });
+        expect(firstScore(bouts.filter((b) => b.team === 'varsity'))).toEqual({
+            us: { w: 1, l: 0 },
+            them: { w: 1, l: 1 },
+        });
+    });
+
+    it('tells a fall straight off the takedown from one after we scored', () => {
+        const bouts = build();
+        expect(firstPeriodFalls(bouts.filter((b) => b.team === 'varsity'))).toMatchObject({
+            total: 1,
+            straight: 1,
+            afterLead: 0,
+        });
+        expect(firstPeriodFalls(bouts.filter((b) => b.team === 'jv'))).toMatchObject({
+            total: 1,
+            straight: 0,
+            afterLead: 1,
+        });
+    });
+
+    it('says what came next after a takedown', () => {
+        const a = afterTakedown(build().filter((b) => b.team === 'varsity'));
+        // Ours: Al's pin, Al's escape-given-up in the tournament.
+        expect(a.ours).toMatchObject({ n: 2, pin: 1, out: 1 });
+        // Theirs: Bo pinned, Al escaped at the tournament.
+        expect(a.theirs).toMatchObject({ n: 2, pin: 1, out: 1 });
+    });
+
+    it('deduces where a period started from its first score', () => {
+        const s = periodStarts(build().filter((b) => b.team === 'varsity'));
+        // Tournament bout: 2nd starts with our takedown (neutral), 3rd with our near fall (top).
+        expect(s.neutral).toMatchObject({ periods: 1, w: 1, l: 0, t: 0 });
+        expect(s.neutral.net).toBe(2); // T3 for us, E1 against
+        expect(s.top).toMatchObject({ periods: 1, w: 1 });
+        expect(s.bottom.periods).toBe(0);
+    });
+
+    it('tracks leads and the score after the 1st', () => {
+        const jv = leads(build().filter((b) => b.team === 'jv'));
+        expect(jv.ledAndLost).toBe(1);
+        const v = leads(build().filter((b) => b.team === 'varsity'));
+        expect(v.cameBack).toBe(1);
+        // The tournament bout was 1-3 after the 1st and won.
+        expect(v.afterFirst.behind).toEqual({ w: 1, l: 0 });
+    });
+});
+
+describe('weight bands', () => {
+    it('names bands by ladder weights and leaves forfeits out', () => {
+        const bands = weightBands(build().filter((b) => b.team === 'varsity'), TEAMS.varsity.bands);
+        expect(bands.map((b) => b.label)).toEqual(['138 and under', '144 to 165', '175 and up']);
+        expect(bands[1]).toMatchObject({ w: 2, l: 1 });
+    });
+});
+
+describe('seasons', () => {
+    it('finds the same date last season', () => {
+        expect(previousSeason('2026-2027')).toBe('2025-2026');
+        expect(sameDateIn('2025-2026', '12-15')).toBe('2025-12-15');
+        expect(sameDateIn('2025-2026', '01-20')).toBe('2026-01-20');
+    });
+
+    it('counts returning wrestlers from earlier seasons only', () => {
+        const prior = priorWrestlers(regularSeason, individual, SEASON);
+        expect([...prior]).toEqual([2]);
+    });
+
+    it('compares through the same date and pairs the same dual', () => {
+        const c = compareSeasons({
+            regularSeason,
+            individual,
+            teamMatches,
+            sheets,
+            season: SEASON,
+            thisBouts: build(),
+        });
+        expect(c.lastCutoff).toBe('2025-12-11');
+        // Bo's January bout is after the cutoff.
+        expect(c.teams.varsity.last).toMatchObject({ w: 1, l: 0, bouts: 1 });
+        expect(c.duals.map((d) => d.school)).toEqual(['Carver']);
+    });
+
+    it('builds the whole page', () => {
+        const data = seasonInsights({ regularSeason, individual, teamMatches, sheets, season: SEASON });
+        expect(data.latest).toBe('2026-12-11');
+        expect(data.teams.varsity.dualRecord).toEqual({ w: 1, l: 0 });
+        expect(data.teams.girls.dualRecord).toEqual({ w: 0, l: 1 });
+        expect(data.teams.varsity.all).toEqual({ w: 3, l: 1 });
+        expect(data.teams.varsity.wrestled).toEqual({ w: 2, l: 1 });
+        expect(data.teams.varsity.onePoint.map((b) => b.name)).toEqual(['Al A']);
+        expect(data.teams.varsity.meets.map(meetName)).toEqual(['Knightmare', 'Carver dual']);
+    });
+});
+
+describe('format and freshness', () => {
+    it('writes records and signed numbers', () => {
+        expect(rec({ w: 43, l: 24 })).toBe('43–24');
+        expect(signed1(1.8125)).toBe('+1.8');
+        expect(signed1(-1.4)).toBe('−1.4');
+        expect(meetName({ kind: 'duals', opponents: ['A', 'B', 'C'] })).toBe('3 duals');
+    });
+
+    it('changes the sheet-list fingerprint when a sheet is recorded', () => {
+        const before = [{ scoresheet_id: 1, status: 'Submitted', committed_at: null }];
+        const after = [{ scoresheet_id: 1, status: 'Committed', committed_at: '2026-12-16T02:17:11.000Z' }];
+        expect(sheetListSignature(before)).not.toBe(sheetListSignature(after));
+        expect(sheetListSignature([...after].reverse())).toBe(sheetListSignature(after));
+    });
+});

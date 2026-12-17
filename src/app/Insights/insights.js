@@ -1,0 +1,660 @@
+/**
+ * The Insights page's numbers, worked out in the browser from the season's
+ * bouts and the scoresheet events behind them, so the page is current as soon
+ * as a sheet is recorded.
+ *
+ * This is the staff report's analysis (HighSchool/reports/tools) moved onto
+ * the site, and it counts the same way:
+ *
+ * - Bouts go to Varsity Boys, Girls or JV Boys exactly as the Home
+ *   leaderboards place them (boardClassifier).
+ * - "Wrestled" bouts leave out forfeits and byes. Records that say "all
+ *   bouts" are the official ones, forfeit wins included.
+ * - Scoring order comes from each bout's scoresheet events. Penalty points are
+ *   skipped when asking who scored first.
+ * - Period starts are deduced, since scoresheets don't record choices: a
+ *   2nd or 3rd period's first score says where it started (T3 neutral; E1 or
+ *   R2 means the scorer started bottom; near fall means the scorer was on top).
+ *
+ * Kept free of React so it can be tested on its own.
+ */
+import { boardClassifier } from '../Home/leaderboards';
+import { tagOf, untagged } from '../common/dualName';
+
+/** The team match every tournament and postseason bout hangs off. */
+const PLACEHOLDER_TEAM_MATCH = 24;
+
+export const TEAM_IDS = ['varsity', 'girls', 'jv'];
+
+/** Weight bands, named by real ladder weights ("175 and up", never "166 and up"). */
+const BOYS_BANDS = [
+    { label: '138 and under', lo: 0, hi: 138 },
+    { label: '144 to 165', lo: 144, hi: 165 },
+    { label: '175 and up', lo: 175, hi: Infinity },
+];
+const GIRLS_BANDS = [
+    { label: '120 and under', lo: 0, hi: 120 },
+    { label: '125 to 145', lo: 125, hi: 145 },
+    { label: '155 and up', lo: 155, hi: Infinity },
+];
+
+export const TEAMS = {
+    varsity: { id: 'varsity', label: 'Varsity Boys', short: 'Varsity', minBouts: 3, bands: BOYS_BANDS },
+    girls: { id: 'girls', label: 'Girls', short: 'Girls', minBouts: 3, bands: GIRLS_BANDS },
+    jv: { id: 'jv', label: 'JV Boys', short: 'JV', minBouts: 2, bands: BOYS_BANDS },
+};
+
+const POINTS = { T3: 3, E1: 1, R2: 2, N2: 2, N3: 3, N4: 4, P1: 1, P2: 2 };
+const PENALTY = new Set(['P1', 'P2']);
+const NEAR_FALL = new Set(['N2', 'N3', 'N4']);
+const FINISH = new Set(['Pin', 'DQ', 'Def']);
+const NOT_WRESTLED = new Set(['Forfeit', 'Bye']);
+const PERIODS = { '1st': 1, '2nd': 2, '3rd': 3 };
+
+const num = (value) => Number(value) || 0;
+const stat = (bout, key) => num(bout.stats[key]);
+
+// ---------------------------------------------------------------------------
+// Records and small helpers
+// ---------------------------------------------------------------------------
+
+/** { w, l } for a list of bouts. */
+export function record(bouts) {
+    const w = bouts.filter((b) => b.result === 'Win').length;
+    return { w, l: bouts.length - w };
+}
+
+export const winPct = ({ w, l }) => (w + l ? w / (w + l) : null);
+
+const isPinnedFirst = (b) => b.result === 'Loss' && b.method === 'Pin' && b.period === 1;
+const scoring = (events) => events.filter((e) => !PENALTY.has(e.token));
+const pointsOf = (e) => POINTS[e.token] || 0;
+export const wrestled = (bouts) => bouts.filter((b) => b.wrestled);
+const withEvents = (bouts) => bouts.filter((b) => b.wrestled && b.events.length);
+
+const groupBy = (items, keyOf) => {
+    const out = new Map();
+    items.forEach((item) => {
+        const key = keyOf(item);
+        if (!out.has(key)) out.set(key, []);
+        out.get(key).push(item);
+    });
+    return out;
+};
+
+// ---------------------------------------------------------------------------
+// Building the bouts
+// ---------------------------------------------------------------------------
+
+/** A sheet's bout, trimmed to what the analysis reads. */
+export function trimSheet(sheet) {
+    const bouts = typeof sheet.bouts === 'string' ? JSON.parse(sheet.bouts) : sheet.bouts || [];
+    return {
+        id: sheet.scoresheet_id,
+        kind: sheet.kind,
+        bouts: bouts.map((b) => ({
+            weight: num(b.weight),
+            matchId: b.matchId ?? null,
+            events: (b.events || []).map((e) => ({
+                side: e.side,
+                token: e.token,
+                period: num(e.period),
+            })),
+        })),
+    };
+}
+
+/** The scoresheet bout behind a recorded bout, or null. */
+function sheetBout(match, sheet, isTournament) {
+    if (!sheet) return null;
+    if (isTournament) {
+        return (
+            sheet.bouts.find((b) => b.matchId != null && b.matchId === match.match_id) ||
+            sheet.bouts[0] ||
+            null
+        );
+    }
+    return sheet.bouts.find((b) => b.weight === num(match.weight_class)) || null;
+}
+
+const dateOf = (value) => String(value || '').slice(0, 10);
+
+/** The team a dual belongs to, from its tagged name. */
+export function dualTeam(teamMatch) {
+    const tag = tagOf(teamMatch.opponent_school);
+    if (tag.division === 'girls') return 'girls';
+    if (tag.level === 'jv') return 'jv';
+    return 'varsity';
+}
+
+/**
+ * One season's bouts, each tagged with its team and carrying its scoresheet
+ * events. `sheets` maps scoresheet id to trimSheet() output.
+ */
+export function buildBouts({ regularSeason = [], individual = [], teamMatches = [], sheets = {}, season }) {
+    const inSeason = (m) => m.season === season;
+    const duals = regularSeason.filter(inSeason);
+    const tournaments = individual.filter(inSeason);
+    const boardOf = boardClassifier(duals, tournaments, teamMatches);
+    const tmById = new Map(teamMatches.map((t) => [t.team_match_id, t]));
+
+    const make = (match, isTournament) => {
+        const stats = match.match_stats || {};
+        const sheet = sheetBout(match, sheets[match.scoresheet_id], isTournament);
+        const teamMatch = tmById.get(match.team_match_id);
+        const method = stats.method_of_result || null;
+        const date = dateOf(match.match_date);
+        const opponent = !isTournament && teamMatch ? untagged(teamMatch.opponent_school) : null;
+        return {
+            id: match.match_id ?? match.id,
+            wrestlerId: match.wrestler_id,
+            name: match.wrestler_name,
+            weight: num(match.weight_class),
+            date,
+            season: match.season,
+            result: match.match_result,
+            method,
+            period: PERIODS[stats.period] || null,
+            wrestled: !NOT_WRESTLED.has(method),
+            hasBreakdown: Boolean(stats.has_breakdown),
+            pointsFor: num(stats.total_points_for ?? stats.points_for),
+            pointsAgainst: num(stats.total_points_against ?? stats.points_against),
+            src: isTournament ? 'tournament' : 'dual',
+            team: boardOf(match),
+            tournament: isTournament ? stats.tournament || 'Tournament' : null,
+            opponent,
+            teamMatchId: match.team_match_id,
+            stats,
+            events: sheet ? sheet.events : [],
+        };
+    };
+
+    return [...duals.map((m) => make(m, false)), ...tournaments.map((m) => make(m, true))].sort(
+        (a, b) => a.date.localeCompare(b.date) || String(a.name).localeCompare(String(b.name)),
+    );
+}
+
+/** The season's duals for one team, oldest first. */
+export function teamDuals(teamMatches, season, team) {
+    return teamMatches
+        .filter(
+            (t) =>
+                t.season === season &&
+                t.team_match_id !== PLACEHOLDER_TEAM_MATCH &&
+                dualTeam(t) === team,
+        )
+        .sort((a, b) => dateOf(a.match_date).localeCompare(dateOf(b.match_date)));
+}
+
+// ---------------------------------------------------------------------------
+// Events: the meets bouts were wrestled at
+// ---------------------------------------------------------------------------
+
+/**
+ * The meets in a list of bouts, oldest first: one per tournament and one per
+ * day of duals. { key, date, kind, name, opponents, bouts }.
+ */
+export function meets(bouts) {
+    const groups = groupBy(bouts, (b) =>
+        b.src === 'tournament' ? `t|${b.tournament}` : `d|${b.date}`,
+    );
+    return [...groups.entries()]
+        .map(([key, list]) => {
+            const date = list.reduce((min, b) => (b.date < min ? b.date : min), list[0].date);
+            if (list[0].src === 'tournament') {
+                return { key, date, kind: 'tournament', name: list[0].tournament, opponents: [], bouts: list };
+            }
+            const opponents = [...new Set(list.map((b) => b.opponent).filter(Boolean))];
+            return { key, date, kind: 'duals', name: null, opponents, bouts: list };
+        })
+        .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+// ---------------------------------------------------------------------------
+// One team's numbers
+// ---------------------------------------------------------------------------
+
+/** Who scored first, penalty points aside: our record each way. */
+export function firstScore(bouts) {
+    const us = [];
+    const them = [];
+    withEvents(bouts).forEach((b) => {
+        const first = scoring(b.events)[0];
+        if (!first) return;
+        (first.side === 'ours' ? us : them).push(b);
+    });
+    return { us: record(us), them: record(them) };
+}
+
+/** Scoring totals from the bouts' breakdowns, for and against. */
+export function scoringTotals(bouts) {
+    const list = wrestled(bouts);
+    const pair = (key) => ({
+        us: list.reduce((s, b) => s + stat(b, `${key}_for`), 0),
+        them: list.reduce((s, b) => s + stat(b, `${key}_against`), 0),
+    });
+    const pins = (result) =>
+        [1, 2, 3].map(
+            (p) => list.filter((b) => b.result === result && b.method === 'Pin' && b.period === p).length,
+        );
+    const td = (b) => [stat(b, 'takedowns_for'), stat(b, 'takedowns_against')];
+    return {
+        bouts: list.length,
+        takedowns: pair('takedowns'),
+        nearFall: pair('nearfall_points'),
+        escapes: pair('escapes'),
+        reversals: pair('reversals'),
+        pins: { us: pins('Win'), them: pins('Loss') },
+        moreTakedowns: record(list.filter((b) => td(b)[0] > td(b)[1])),
+        fewerTakedowns: record(list.filter((b) => td(b)[0] < td(b)[1])),
+        noTakedown: record(list.filter((b) => td(b)[0] === 0)),
+    };
+}
+
+/** How each method of result went, our wins and losses. */
+export function methods(bouts) {
+    const list = wrestled(bouts);
+    const count = (result, method) => list.filter((b) => b.result === result && b.method === method).length;
+    const all = ['Pin', 'Tech Fall', 'Major Decision', 'Minor Decision', 'Default', 'DQ'];
+    return all
+        .map((method) => ({ method, w: count('Win', method), l: count('Loss', method) }))
+        .filter((row) => row.w || row.l);
+}
+
+/** Bouts decided by one point, newest first. */
+export function onePointBouts(bouts) {
+    return wrestled(bouts)
+        .filter((b) => b.method !== 'Pin' && Math.abs(b.pointsFor - b.pointsAgainst) === 1)
+        .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * 2nd and 3rd periods by where they started, deduced from the period's first
+ * score: { top, neutral, bottom }, each { periods, net (per period), w, l, t }.
+ */
+export function periodStarts(bouts) {
+    const acc = {
+        top: { periods: 0, points: 0, w: 0, l: 0, t: 0 },
+        neutral: { periods: 0, points: 0, w: 0, l: 0, t: 0 },
+        bottom: { periods: 0, points: 0, w: 0, l: 0, t: 0 },
+    };
+    const startOf = (e) => {
+        if (e.token === 'T3') return 'neutral';
+        if (e.token === 'E1' || e.token === 'R2') return e.side === 'ours' ? 'bottom' : 'top';
+        if (NEAR_FALL.has(e.token)) return e.side === 'ours' ? 'top' : 'bottom';
+        return null;
+    };
+    wrestled(bouts).forEach((b) => {
+        [2, 3].forEach((p) => {
+            const inPeriod = b.events.filter((e) => e.period === p);
+            const first = inPeriod.find((e) => !PENALTY.has(e.token) && !FINISH.has(e.token));
+            const start = first && startOf(first);
+            if (!start) return;
+            const net = inPeriod.reduce((s, e) => s + pointsOf(e) * (e.side === 'ours' ? 1 : -1), 0);
+            const a = acc[start];
+            a.periods += 1;
+            a.points += net;
+            if (net > 0) a.w += 1;
+            else if (net < 0) a.l += 1;
+            else a.t += 1;
+        });
+    });
+    Object.values(acc).forEach((a) => {
+        a.net = a.periods ? a.points / a.periods : null;
+    });
+    return acc;
+}
+
+/**
+ * Our 1st-period pin losses and what came before the fall: { total, straight
+ * (the opponent's takedown was the only score), none (no score at all),
+ * afterLead (we had scored first and then got caught) }.
+ */
+export function firstPeriodFalls(bouts) {
+    const falls = wrestled(bouts).filter(isPinnedFirst);
+    let straight = 0;
+    let none = 0;
+    let afterLead = 0;
+    falls.forEach((b) => {
+        if (!b.events.length) return;
+        const before = b.events.filter((e) => !FINISH.has(e.token));
+        if (!before.length) none += 1;
+        else if (before.length === 1 && before[0].side === 'theirs' && before[0].token === 'T3') straight += 1;
+        else if (scoring(before)[0]?.side === 'ours') afterLead += 1;
+    });
+    return { total: falls.length, bouts: wrestled(bouts).length, straight, none, afterLead };
+}
+
+/** Points by period and how many bouts reached each period. */
+export function periodPoints(bouts) {
+    const list = withEvents(bouts);
+    return [1, 2, 3].map((p) => {
+        let us = 0;
+        let them = 0;
+        list.forEach((b) =>
+            b.events
+                .filter((e) => e.period === p)
+                .forEach((e) => {
+                    if (e.side === 'ours') us += pointsOf(e);
+                    else them += pointsOf(e);
+                }),
+        );
+        const reached = wrestled(bouts).filter((b) => (b.period || 3) >= p).length;
+        return { period: p, us, them, reached };
+    });
+}
+
+/**
+ * What came next in the same period after a takedown, penalties skipped.
+ * `ours` follows our takedowns, `theirs` the opponent's; each has n and
+ * counts of pin (the top wrestler pinned), nearFall, out (bottom escaped or
+ * reversed), nothing (no more scoring that period) and other.
+ */
+export function afterTakedown(bouts) {
+    const tally = (side) => {
+        const out = { n: 0, pin: 0, nearFall: 0, out: 0, nothing: 0, other: 0 };
+        withEvents(bouts).forEach((b) => {
+            const ev = scoring(b.events);
+            ev.forEach((e, i) => {
+                if (e.token !== 'T3' || e.side !== side) return;
+                out.n += 1;
+                const next = ev[i + 1] && ev[i + 1].period === e.period ? ev[i + 1] : null;
+                if (!next) out.nothing += 1;
+                else if (next.side === side && next.token === 'Pin') out.pin += 1;
+                else if (next.side === side && NEAR_FALL.has(next.token)) out.nearFall += 1;
+                else if (next.side !== side && (next.token === 'E1' || next.token === 'R2')) out.out += 1;
+                else out.other += 1;
+            });
+        });
+        return out;
+    };
+    return { ours: tally('ours'), theirs: tally('theirs') };
+}
+
+/**
+ * Leads and deficits: bouts we led at some point and lost, bouts we trailed
+ * and won, and how bouts that reached the 2nd period went by the score after
+ * the 1st.
+ */
+export function leads(bouts) {
+    const ledAndLost = [];
+    const cameBack = [];
+    const afterFirst = { ahead: [], tied: [], behind: [] };
+    withEvents(bouts).forEach((b) => {
+        let us = 0;
+        let them = 0;
+        let led = false;
+        let trailed = false;
+        let endOfFirst = null;
+        b.events.forEach((e) => {
+            if (e.period !== 1 && endOfFirst === null) endOfFirst = us - them;
+            if (e.side === 'ours') us += pointsOf(e);
+            else them += pointsOf(e);
+            led = led || us > them;
+            trailed = trailed || them > us;
+        });
+        if (led && b.result === 'Loss') ledAndLost.push(b);
+        if (trailed && b.result === 'Win') cameBack.push(b);
+        if (endOfFirst !== null) {
+            afterFirst[endOfFirst > 0 ? 'ahead' : endOfFirst < 0 ? 'behind' : 'tied'].push(b);
+        }
+    });
+    const lostBy = groupBy(ledAndLost, (b) => b.method);
+    return {
+        ledAndLost: ledAndLost.length,
+        ledAndLostBy: [...lostBy.entries()].map(([method, list]) => ({ method, n: list.length })),
+        ledAndLostBouts: ledAndLost,
+        cameBack: cameBack.length,
+        afterFirst: {
+            ahead: record(afterFirst.ahead),
+            tied: record(afterFirst.tied),
+            behind: record(afterFirst.behind),
+        },
+    };
+}
+
+/** Wrestled record by weight band. */
+export function weightBands(bouts, bands) {
+    const list = wrestled(bouts);
+    return bands.map((band) => ({
+        label: band.label,
+        ...record(list.filter((b) => b.weight >= band.lo && b.weight <= band.hi)),
+        wrestlers: new Set(
+            list.filter((b) => b.weight >= band.lo && b.weight <= band.hi).map((b) => b.wrestlerId),
+        ).size,
+    }));
+}
+
+/**
+ * Returning wrestlers (a wrestled bout on the site in an earlier season)
+ * against first-years. `priorIds` is the set of wrestler ids with one.
+ */
+export function experience(bouts, priorIds) {
+    const list = wrestled(bouts);
+    const row = (label, rows) => ({
+        label,
+        wrestlers: new Set(rows.map((b) => b.wrestlerId)).size,
+        ...record(rows),
+        pinnedFirst: rows.filter(isPinnedFirst).length,
+        bouts: rows.length,
+    });
+    return [
+        row('Returning', list.filter((b) => priorIds.has(b.wrestlerId))),
+        row('First-year', list.filter((b) => !priorIds.has(b.wrestlerId))),
+    ];
+}
+
+/** Wrestler ids with a wrestled bout in a season before `season`. */
+export function priorWrestlers(regularSeason = [], individual = [], season) {
+    const ids = new Set();
+    [...regularSeason, ...individual].forEach((m) => {
+        if (!m.season || m.season >= season) return;
+        if (NOT_WRESTLED.has(m.match_stats?.method_of_result)) return;
+        ids.add(m.wrestler_id);
+    });
+    return ids;
+}
+
+/**
+ * One line per wrestler with at least `min` wrestled bouts, best record
+ * first: weights, record, pins, takedowns for and against, pinned in the 1st.
+ */
+export function wrestlerLines(bouts, min) {
+    const byWrestler = groupBy(wrestled(bouts), (b) => b.wrestlerId ?? b.name);
+    return [...byWrestler.values()]
+        .filter((list) => list.length >= min)
+        .map((list) => {
+            const r = record(list);
+            return {
+                id: list[0].wrestlerId,
+                name: list[0].name,
+                weights: [...new Set(list.map((b) => b.weight))].sort((a, b) => a - b),
+                ...r,
+                pins: list.filter((b) => b.result === 'Win' && b.method === 'Pin').length,
+                tdFor: list.reduce((s, b) => s + stat(b, 'takedowns_for'), 0),
+                tdAgainst: list.reduce((s, b) => s + stat(b, 'takedowns_against'), 0),
+                pinnedFirst: list.filter(isPinnedFirst).length,
+            };
+        })
+        .sort((a, b) => b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
+}
+
+/** Each meet's wrestled record, 1st-period falls and takedowns, oldest first. */
+export function meetLines(bouts) {
+    return meets(wrestled(bouts)).map((m) => ({
+        ...m,
+        ...record(m.bouts),
+        pinnedFirst: m.bouts.filter(isPinnedFirst).length,
+        tdFor: m.bouts.reduce((s, b) => s + stat(b, 'takedowns_for'), 0),
+        tdAgainst: m.bouts.reduce((s, b) => s + stat(b, 'takedowns_against'), 0),
+    }));
+}
+
+/** Everything the page shows for one team. */
+export function teamInsights({ bouts, teamMatches, season, team, priorIds }) {
+    const mine = bouts.filter((b) => b.team === team);
+    const duals = teamDuals(teamMatches, season, team);
+    const lastDate = mine.reduce((max, b) => (b.date > max ? b.date : max), '');
+    return {
+        team: TEAMS[team],
+        bouts: mine,
+        dualRecord: {
+            w: duals.filter((t) => t.team_result === 'Win').length,
+            l: duals.filter((t) => t.team_result === 'Loss').length,
+        },
+        duals,
+        all: record(mine),
+        wrestled: record(wrestled(mine)),
+        lastMeet: lastDate ? meets(mine.filter((b) => b.date === lastDate)).pop() : null,
+        firstScore: firstScore(mine),
+        scoring: scoringTotals(mine),
+        methods: methods(mine),
+        onePoint: onePointBouts(mine),
+        periodStarts: periodStarts(mine),
+        falls: firstPeriodFalls(mine),
+        periodPoints: periodPoints(mine),
+        afterTakedown: afterTakedown(mine),
+        leads: leads(mine),
+        bands: weightBands(mine, TEAMS[team].bands),
+        experience: experience(mine, priorIds),
+        wrestlers: wrestlerLines(mine, TEAMS[team].minBouts),
+        meets: meetLines(mine),
+    };
+}
+
+// ---------------------------------------------------------------------------
+// This season against last season, through the same date
+// ---------------------------------------------------------------------------
+
+/** '2026-2027' -> '2025-2026'. */
+export function previousSeason(season) {
+    const [a, b] = String(season).split('-').map(Number);
+    return `${a - 1}-${b - 1}`;
+}
+
+/** The date in `season` with the same month and day as `monthDay` ('12-15'). */
+export function sameDateIn(season, monthDay) {
+    const [start, end] = String(season).split('-');
+    return `${monthDay >= '07-01' ? start : end}-${monthDay}`;
+}
+
+/** Results and scoring actions for one team's bouts, for the comparison. */
+export function comparisonLine(bouts) {
+    const list = wrestled(bouts);
+    const r = record(list);
+    const broken = list.filter((b) => b.hasBreakdown);
+    const n = broken.length;
+    const sum = (key) => broken.reduce((s, b) => s + stat(b, key), 0);
+    const td = { us: sum('takedowns_for'), them: sum('takedowns_against') };
+    const nf = { us: sum('nearfall_points_for'), them: sum('nearfall_points_against') };
+    const out = {
+        us: sum('escapes_for') + sum('reversals_for'),
+        them: sum('escapes_against') + sum('reversals_against'),
+    };
+    const per = (x) => (n ? x / n : null);
+    const ratio = (a, b) => (b ? a / b : null);
+    return {
+        ...r,
+        bouts: list.length,
+        wrestlers: new Set(list.map((b) => b.wrestlerId)).size,
+        pinned: list.filter((b) => b.result === 'Loss' && b.method === 'Pin').length,
+        pinnedFirst: list.filter(isPinnedFirst).length,
+        breakdowns: n,
+        tdPerBout: { us: per(td.us), them: per(td.them) },
+        tdShare: td.us + td.them ? td.us / (td.us + td.them) : null,
+        nfPerBout: { us: per(nf.us), them: per(nf.them) },
+        nfGivenPerTheirTd: ratio(nf.them, td.them),
+        nfScoredPerOurTd: ratio(nf.us, td.us),
+        weGetOutPerTheirTd: ratio(out.us, td.them),
+        theyGetOutPerOurTd: ratio(out.them, td.us),
+        pinnedFirstOfBreakdowns: n ? broken.filter(isPinnedFirst).length / n : null,
+    };
+}
+
+/**
+ * This season against last season through the same month and day.
+ * Returns { cutoff, lastCutoff, lastSeason, teams: { team: { last, now } },
+ * duals: same opponents both years, tournaments: same tournaments both years }.
+ */
+export function compareSeasons({ regularSeason, individual, teamMatches, season, sheets, thisBouts }) {
+    const lastSeason = previousSeason(season);
+    const latest = thisBouts.reduce((max, b) => (b.date > max ? b.date : max), '');
+    if (!latest) return null;
+    const monthDay = latest.slice(5);
+    const lastCutoff = sameDateIn(lastSeason, monthDay);
+    const lastBouts = buildBouts({ regularSeason, individual, teamMatches, sheets, season: lastSeason }).filter(
+        (b) => b.date <= lastCutoff,
+    );
+    if (!lastBouts.length) return null;
+
+    const teams = {};
+    TEAM_IDS.forEach((team) => {
+        teams[team] = {
+            last: comparisonLine(lastBouts.filter((b) => b.team === team)),
+            now: comparisonLine(thisBouts.filter((b) => b.team === team)),
+        };
+    });
+
+    // The same dual both years: same school, same team.
+    const dualsIn = (s, cutoff) =>
+        teamMatches.filter(
+            (t) =>
+                t.season === s &&
+                t.team_match_id !== PLACEHOLDER_TEAM_MATCH &&
+                dateOf(t.match_date) <= cutoff,
+        );
+    const lastDuals = new Map(dualsIn(lastSeason, lastCutoff).map((t) => [t.opponent_school, t]));
+    const duals = dualsIn(season, latest)
+        .filter((t) => lastDuals.has(t.opponent_school))
+        .map((t) => ({ team: dualTeam(t), school: untagged(t.opponent_school), last: lastDuals.get(t.opponent_school), now: t }))
+        .sort((a, b) => dateOf(a.now.match_date).localeCompare(dateOf(b.now.match_date)));
+
+    // The same tournament both years, and the wrestlers who were at both.
+    const names = (list) => new Set(list.filter((b) => b.src === 'tournament').map((b) => b.tournament));
+    const lastNames = names(lastBouts);
+    const tournaments = [...names(thisBouts)]
+        .filter((name) => lastNames.has(name))
+        .map((name) => {
+            const at = (list) => groupBy(wrestled(list).filter((b) => b.tournament === name), (b) => b.wrestlerId);
+            const a = at(lastBouts);
+            const b = at(thisBouts);
+            const both = [...b.keys()].filter((id) => a.has(id));
+            const rows = both
+                .map((id) => ({ id, name: b.get(id)[0].name, last: record(a.get(id)), now: record(b.get(id)) }))
+                .sort((x, y) => x.name.localeCompare(y.name));
+            return {
+                name,
+                last: record(wrestled(lastBouts).filter((x) => x.tournament === name)),
+                now: record(wrestled(thisBouts).filter((x) => x.tournament === name)),
+                rows,
+                together: {
+                    last: record(both.flatMap((id) => a.get(id))),
+                    now: record(both.flatMap((id) => b.get(id))),
+                },
+            };
+        });
+
+    return { cutoff: latest, lastCutoff, lastSeason, teams, duals, tournaments };
+}
+
+/** The whole page: { season, bouts, teams, overall, comparison, latest }. */
+export function seasonInsights({ regularSeason = [], individual = [], teamMatches = [], sheets = {}, season }) {
+    const bouts = buildBouts({ regularSeason, individual, teamMatches, sheets, season });
+    const priorIds = priorWrestlers(regularSeason, individual, season);
+    const teams = {};
+    TEAM_IDS.forEach((team) => {
+        teams[team] = teamInsights({ bouts, teamMatches, season, team, priorIds });
+    });
+    const latest = bouts.reduce((max, b) => (b.date > max ? b.date : max), '');
+    return {
+        season,
+        bouts,
+        latest,
+        first: bouts.length ? bouts[0].date : '',
+        teams,
+        overall: firstScore(bouts),
+        dualCount: new Set(bouts.filter((b) => b.src === 'dual').map((b) => b.teamMatchId)).size,
+        tournamentBouts: bouts.filter((b) => b.src === 'tournament').length,
+        comparison: compareSeasons({ regularSeason, individual, teamMatches, season, sheets, thisBouts: bouts }),
+    };
+}
