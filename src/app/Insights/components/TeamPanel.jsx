@@ -1,15 +1,18 @@
 import React from 'react';
-import { winPct } from '../insights';
+import { fallsMatter, winPct } from '../insights';
 import { meetName, meetTitle, ofN, pct, rec, recPct, shortDate, signed1 } from '../format';
 import { Card, Note, Point, Points, Table, Tile, Tiles } from './parts';
 
 const ESCAPE_CAVEAT =
     "Not every escape we give up is a lost ride. Sometimes the plan is to let the opponent up and take them down again, depending on the wrestler and the situation in the bout, and a scoresheet can't tell the two apart.";
 
+const PERIOD_NAMES = ['1st', '2nd', '3rd'];
+
 const sumPins = (list) => list.reduce((a, b) => a + b, 0);
 
 const TeamPanel = ({ t }) => {
     const s = t.scoring;
+    const showFalls = fallsMatter(t);
     const pinsWon = sumPins(s.pins.us);
     const minors = t.methods.find((m) => m.method === 'Minor Decision');
     const onePointLosses = t.onePoint.filter((b) => b.result === 'Loss');
@@ -28,9 +31,9 @@ const TeamPanel = ({ t }) => {
                 <Tile label="Duals" value={rec(t.dualRecord)} detail={`${t.duals.length} dual${t.duals.length === 1 ? '' : 's'}`} />
                 <Tile label="Wins by pin" value={pinsWon} detail={`of ${t.wrestled.w} wins`} />
                 <Tile
-                    label="Pinned in the 1st"
-                    value={t.falls.total}
-                    detail={`of ${t.falls.bouts} bouts (${pct(t.falls.bouts ? t.falls.total / t.falls.bouts : null)})`}
+                    label="Point share"
+                    value={pct(t.points.share)}
+                    detail={`${t.points.us}–${t.points.them} in match points`}
                 />
             </Tiles>
 
@@ -64,7 +67,16 @@ const TeamPanel = ({ t }) => {
                             {rec(t.firstScore.us)} ({pct(winPct(t.firstScore.us))}) when we score first,{' '}
                             {rec(t.firstScore.them)} ({pct(winPct(t.firstScore.them))}) when the opponent does.
                         </Point>
-                        {t.falls.total > 0 && (
+                        {t.periods.won + t.periods.lost + t.periods.tied > 0 && (
+                            <Point lead="Periods">
+                                Periods won–lost by period: {t.periods.byPeriod
+                                    .filter((r) => r.won + r.lost + r.tied)
+                                    .map((r) => `${PERIOD_NAMES[r.period - 1]} ${r.won}–${r.lost}`)
+                                    .join(', ')}
+                                {t.periods.tied ? `, with ${t.periods.tied} tied` : ''}.
+                            </Point>
+                        )}
+                        {showFalls && (
                             <Point lead="1st-period falls">
                                 {ofN(t.falls.total, t.falls.bouts)} wrestled bouts ended with us pinned in the 1st.
                                 In {t.falls.straight} of them the opponent's takedown was the only score before the
@@ -72,7 +84,7 @@ const TeamPanel = ({ t }) => {
                             </Point>
                         )}
                         {minors && (
-                            <Point lead="Close bouts">
+                            <Point lead="Close decisions">
                                 {minors.w}–{minors.l} in minor decisions.
                                 {onePointLosses.length > 0 &&
                                     ` Lost by a point: ${onePointLosses
@@ -111,7 +123,10 @@ const TeamPanel = ({ t }) => {
                 </Card>
             )}
 
-            <Card title="Meet by meet" subtitle="Wrestled bouts at each meet, oldest first.">
+            <Card
+                title="Meet by meet"
+                subtitle="Wrestled bouts at each meet, oldest first. Point share is our part of the match points scored."
+            >
                 <Table
                     caption="Meet by meet"
                     rowKey={(m) => m.key}
@@ -130,12 +145,17 @@ const TeamPanel = ({ t }) => {
                             ),
                         },
                         { key: 'wl', label: 'W–L', render: (m) => rec(m) },
-                        {
-                            key: 'p1',
-                            label: 'Pinned in the 1st',
-                            render: (m) => `${m.pinnedFirst} of ${m.w + m.l}`,
-                        },
                         { key: 'td', label: 'Takedowns', render: (m) => `${m.tdFor}–${m.tdAgainst}` },
+                        { key: 'ps', label: 'Point share', render: (m) => pct(m.points.share) },
+                        ...(showFalls
+                            ? [
+                                  {
+                                      key: 'p1',
+                                      label: 'Pinned in the 1st',
+                                      render: (m) => `${m.pinnedFirst} of ${m.w + m.l}`,
+                                  },
+                              ]
+                            : []),
                     ]}
                     rows={t.meets}
                 />
@@ -143,7 +163,7 @@ const TeamPanel = ({ t }) => {
 
             <Card
                 title={`Wrestlers with ${t.team.minBouts} or more wrestled bouts`}
-                subtitle="Best record first. Takedowns are for–against."
+                subtitle="Best record first. Takedowns are for–against; point share is the wrestler's part of the match points in their bouts."
             >
                 <Table
                     caption={`${t.team.label} wrestlers`}
@@ -163,7 +183,8 @@ const TeamPanel = ({ t }) => {
                         { key: 'wl', label: 'W–L', render: (w) => rec(w) },
                         { key: 'pins', label: 'Pins' },
                         { key: 'td', label: 'Takedowns', render: (w) => `${w.tdFor}–${w.tdAgainst}` },
-                        { key: 'pinnedFirst', label: 'Pinned in the 1st' },
+                        { key: 'ps', label: 'Point share', render: (w) => pct(w.points.share) },
+                        ...(showFalls ? [{ key: 'pinnedFirst', label: 'Pinned in the 1st' }] : []),
                     ]}
                     rows={t.wrestlers}
                     empty="No one has that many wrestled bouts yet."

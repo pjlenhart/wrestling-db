@@ -2,7 +2,46 @@ import React from 'react';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { TEAM_IDS, winPct } from '../insights';
 import { meetName, meetTitle, pct, rec, recPct, shortDate } from '../format';
-import { Card, FirstScoreChart, Note, Table } from './parts';
+import { Card, FirstScoreChart, Note, Point, PointShareChart, Points, Table } from './parts';
+
+const PERIOD_NAMES = ['1st', '2nd', '3rd'];
+
+/** Our share of the points in each period, '1st 61% · 2nd 64% · 3rd 63%'. */
+const periodShares = (t) =>
+    t.periodPoints
+        .map((p, i) => `${PERIOD_NAMES[i]} ${pct(p.us + p.them ? p.us / (p.us + p.them) : null)}`)
+        .join(' · ');
+
+/** One team's strengths and areas to work on. */
+const Focus = ({ t }) => (
+    <div>
+        <h3 className="ins-subhead">{t.team.label}</h3>
+        <p className="ins-focus-label">Working</p>
+        {t.focus.working.length ? (
+            <Points>
+                {t.focus.working.map((f) => (
+                    <Point key={f.id} lead={f.lead}>
+                        {f.text}
+                    </Point>
+                ))}
+            </Points>
+        ) : (
+            <p className="ins-focus-none">Nothing stands out yet.</p>
+        )}
+        <p className="ins-focus-label">Work on</p>
+        {t.focus.work.length ? (
+            <Points className="is-work">
+                {t.focus.work.map((f) => (
+                    <Point key={f.id} lead={f.lead}>
+                        {f.text}
+                    </Point>
+                ))}
+            </Points>
+        ) : (
+            <p className="ins-focus-none">Nothing stands out yet.</p>
+        )}
+    </div>
+);
 
 const TeamCard = ({ t, onOpen }) => (
     <button type="button" className="ins-team-card" onClick={onOpen}>
@@ -36,6 +75,7 @@ const TeamCard = ({ t, onOpen }) => (
 const SummaryPanel = ({ data, onTeam }) => {
     const teams = TEAM_IDS.map((id) => data.teams[id]).filter((t) => t.bouts.length);
     const { us, them } = data.overall;
+    const last = (t) => data.comparison?.teams[t.team.id]?.last;
     // Only say it while it's true for every team.
     const firstScoreDecides = teams.every(
         (t) => winPct(t.firstScore.us) > 0.5 && winPct(t.firstScore.them) < 0.5,
@@ -67,6 +107,37 @@ const SummaryPanel = ({ data, onTeam }) => {
                 />
             </Card>
 
+            <Card
+                title="Point share"
+                subtitle="Our part of all the match points scored in wrestled bouts, with each period's share under it."
+            >
+                <PointShareChart
+                    rows={teams.map((t) => {
+                        const before = last(t);
+                        return {
+                            label: t.team.label,
+                            ...t.points,
+                            detail: `${periodShares(t)}${
+                                before && before.bouts && before.pointShare !== null
+                                    ? ` · last season by now ${pct(before.pointShare)}`
+                                    : ''
+                            }`,
+                        };
+                    })}
+                />
+            </Card>
+
+            <Card
+                title="Strengths and areas to work on"
+                subtitle="Picked from each team's numbers: what clears the bar for a strength, and what falls short of it."
+            >
+                <div className="ins-grid-3">
+                    {teams.map((t) => (
+                        <Focus key={t.team.id} t={t} />
+                    ))}
+                </div>
+            </Card>
+
             <Card title="At a glance" subtitle="Wrestled bouts only, so forfeits are left out.">
                 <Table
                     caption="Each team at a glance"
@@ -87,11 +158,7 @@ const SummaryPanel = ({ data, onTeam }) => {
                             label: 'Takedowns us–them',
                             render: (t) => `${t.scoring.takedowns.us}–${t.scoring.takedowns.them}`,
                         },
-                        {
-                            key: 'p1',
-                            label: 'Pinned in the 1st',
-                            render: (t) => `${t.falls.total} of ${t.falls.bouts} (${pct(t.falls.bouts ? t.falls.total / t.falls.bouts : null)})`,
-                        },
+                        { key: 'ps', label: 'Point share', render: (t) => pct(t.points.share) },
                         {
                             key: 'fs',
                             label: 'Won scoring first',
