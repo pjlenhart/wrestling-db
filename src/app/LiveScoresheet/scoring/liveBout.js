@@ -203,6 +203,45 @@ export function removeEvent(bout, eventId_) {
     return { ...bout, events: bout.events.filter((e) => e.id !== eventId_) };
 }
 
+/** Who a team point deduction can be against. */
+export const DEDUCTION_SIDES = [SIDE_OURS, SIDE_THEIRS];
+/** The API refuses more than this in one deduction: a bigger number is a typo. */
+export const MAX_DEDUCTION = 10;
+
+/**
+ * Take team points off a team for misconduct.
+ *
+ * Kept on the bout it happened during or after, the way the official book
+ * marks it. It comes off the team's score and leaves the bout's own result and
+ * team points alone.
+ */
+export function addDeduction(bout, { side, points, reason = '' }) {
+    const deduction = { id: eventId(), side, points: Number(points), reason: String(reason || '').trim() };
+    return { ...bout, deductions: [...(bout.deductions || []), deduction] };
+}
+
+export function removeDeduction(bout, deductionId) {
+    return { ...bout, deductions: (bout.deductions || []).filter((d) => d.id !== deductionId) };
+}
+
+/**
+ * Every deduction on the sheet, in bout order, with the weight it was marked at.
+ *
+ * A deduction counts whatever became of its bout: a coach penalised during a
+ * bout that was then forfeited still cost the team the point.
+ */
+export function teamDeductions(bouts) {
+    const all = [];
+    for (const bout of bouts || []) {
+        for (const deduction of bout.deductions || []) {
+            const points = Number(deduction.points);
+            if (!DEDUCTION_SIDES.includes(deduction.side) || !Number.isInteger(points) || points < 1) continue;
+            all.push({ ...deduction, points, weight: bout.weight });
+        }
+    }
+    return all;
+}
+
 /** Points on one side so far, ignoring marks that only end the bout. */
 export function sidePoints(cells) {
     let total = 0;
@@ -279,6 +318,10 @@ export function boutToEngineInput(bout) {
  * Only decided bouts are handed to the engine -- a bout nobody has wrestled yet
  * has two blank lines, which the engine rightly refuses. The running team score
  * is therefore the score so far, not a prediction.
+ *
+ * `ourScore` and `opponentScore` have any team point deductions taken off;
+ * `boutsOurScore` and `boutsOpponentScore` are the bouts alone. The tiebreaker
+ * point is added only when the dual is finished (see SubmitDialog).
  */
 export function deriveLiveDual(draft) {
     const bouts = draft.bouts || [];
@@ -298,8 +341,20 @@ export function deriveLiveDual(draft) {
     const byWeight = {};
     for (const bout of result.bouts) byWeight[bout.weight] = bout;
 
+    const deductions = teamDeductions(bouts);
+    const deducted = (side) => deductions.filter((d) => d.side === side).reduce((sum, d) => sum + d.points, 0);
+    const ourDeducted = deducted(SIDE_OURS);
+    const opponentDeducted = deducted(SIDE_THEIRS);
+
     return {
         ...result,
+        ourScore: result.ourScore - ourDeducted,
+        opponentScore: result.opponentScore - opponentDeducted,
+        boutsOurScore: result.ourScore,
+        boutsOpponentScore: result.opponentScore,
+        deductions,
+        ourDeducted,
+        opponentDeducted,
         errors: [
             ...result.errors,
             ...incomplete.map((bout) => `${bout.weight}: ${boutReadiness(bout).reason}`),

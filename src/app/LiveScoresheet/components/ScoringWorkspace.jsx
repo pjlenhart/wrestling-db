@@ -19,7 +19,7 @@ import BoutPanel from './BoutPanel';
 import SubmitDialog from './SubmitDialog';
 import { deriveLiveDual, rulesForDate } from '../scoring/liveBout';
 import { canEditScoresheets } from '../permissions';
-import { dualName } from '../../common/dualName';
+import { dualName, untagged } from '../../common/dualName';
 import '../styles/liveScoresheet.css';
 
 const ScoringWorkspace = ({
@@ -62,6 +62,7 @@ const ScoringWorkspace = ({
         );
     }
 
+    const opponentTeam = untagged(draft.opponentSchool) || 'Opponent';
     const index = draft.bouts.findIndex((b) => b.weight === activeWeight);
     const activeBout = index >= 0 ? draft.bouts[index] : draft.bouts[0];
     const step = (delta) => {
@@ -76,6 +77,7 @@ const ScoringWorkspace = ({
             rules={rules}
             result={dual.byWeight[activeBout.weight]}
             readOnly={readOnly}
+            opponentTeam={opponentTeam}
             {...boutHandlers}
         />
     );
@@ -86,6 +88,7 @@ const ScoringWorkspace = ({
             activeWeight={activeBout.weight}
             resultsByWeight={dual.byWeight}
             onSelectBout={onSelectBout}
+            opponentTeam={opponentTeam}
         />
     );
 

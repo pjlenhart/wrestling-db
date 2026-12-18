@@ -3,7 +3,9 @@ import {
     SIDE_BOTH,
     SIDE_OURS,
     SIDE_THEIRS,
+    addDeduction,
     addEvent,
+    removeDeduction,
     boutOrder,
     boutReadiness,
     boutScore,
@@ -148,5 +150,31 @@ describe('deriveLiveDual', () => {
         expect(dual.opponentScore).toBe(0);
         expect(dual.errors).toEqual([]);
         expect(dual.insertable).toHaveLength(0);
+    });
+});
+
+describe('team point deductions', () => {
+    const forfeitWin = (weight) => ({ ...createBout(weight), forfeit: SIDE_THEIRS, opponent: 'FF', status: BOUT_FINAL });
+
+    it('takes the points off that team and leaves the bout alone', () => {
+        const bouts = [forfeitWin(106), addDeduction(forfeitWin(113), { side: SIDE_OURS, points: 1, reason: ' coach ' })];
+        const dual = deriveLiveDual(draftWith(bouts));
+        expect([dual.boutsOurScore, dual.boutsOpponentScore]).toEqual([12, 0]);
+        expect([dual.ourScore, dual.opponentScore]).toEqual([11, 0]);
+        expect(dual.byWeight[113].teamPointsFor).toBe(6);
+        expect(dual.deductions).toEqual([expect.objectContaining({ weight: 113, side: SIDE_OURS, points: 1, reason: 'coach' })]);
+    });
+
+    it('counts a deduction on a bout that has not been wrestled yet', () => {
+        const pending = addDeduction(createBout(120), { side: SIDE_THEIRS, points: 2 });
+        const dual = deriveLiveDual(draftWith([forfeitWin(106), pending]));
+        expect([dual.ourScore, dual.opponentScore, dual.opponentDeducted]).toEqual([6, -2, 2]);
+    });
+
+    it('removes one deduction by id', () => {
+        let bout = addDeduction(createBout(106), { side: SIDE_OURS, points: 1 });
+        bout = addDeduction(bout, { side: SIDE_THEIRS, points: 1 });
+        const [first, second] = bout.deductions;
+        expect(removeDeduction(bout, first.id).deductions).toEqual([second]);
     });
 });

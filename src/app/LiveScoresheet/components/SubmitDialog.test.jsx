@@ -48,3 +48,40 @@ test('a dual that is not tied has no tiebreaker', () => {
         tiebreakWinner: null,
     });
 });
+
+test('deductions are listed, and a tie after them asks for the tiebreaker', () => {
+    const onConfirm = jest.fn();
+    const deducted = {
+        ...dual(30, 30),
+        boutsOurScore: 31,
+        boutsOpponentScore: 30,
+        deductions: [{ id: 'd1', weight: 150, side: 'ours', points: 1, reason: 'unsportsmanlike, coach' }],
+    };
+    render(<SubmitDialog open draft={draft} dual={deducted} onClose={() => {}} onConfirm={onConfirm} />);
+
+    expect(screen.getByText(/31\s*–\s*30/)).toBeInTheDocument();
+    expect(screen.getByText(/Towson −1 at 150 \(unsportsmanlike, coach\)/)).toBeInTheDocument();
+    expect(screen.getByText('The score is tied after deductions. Who won the tiebreaker?')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Towson' }));
+    expect(screen.getByText('Final, after deductions and with the tiebreaker')).toBeInTheDocument();
+    // 31-30 on bouts, 30-30 after ours, 31-30 with the tiebreaker.
+    expect(screen.getAllByText(/31\s*–\s*30/, { selector: '.ls-submit-score-value' })).toHaveLength(2);
+    fireEvent.click(finish());
+    expect(onConfirm).toHaveBeenCalledWith({ officialOurScore: null, officialOpponentScore: null, tiebreakWinner: 'ours' });
+});
+
+test('a deduction with no tie shows the final score after it', () => {
+    const deducted = {
+        ...dual(29, 30),
+        boutsOurScore: 30,
+        boutsOpponentScore: 30,
+        deductions: [{ id: 'd1', weight: 150, side: 'ours', points: 1 }],
+    };
+    render(<SubmitDialog open draft={draft} dual={deducted} onClose={() => {}} onConfirm={() => {}} />);
+
+    expect(screen.queryByText(/Who won the tiebreaker/)).not.toBeInTheDocument();
+    expect(screen.getByText('Final, after deductions')).toBeInTheDocument();
+    expect(screen.getByText(/29\s*–\s*30/)).toBeInTheDocument();
+    expect(finish()).toBeEnabled();
+});
