@@ -31,12 +31,17 @@ import '../styles/liveScoresheet.css';
  * Team point deductions are marked on the bout they happened at, and `dual`
  * already has them taken off. They are listed here so the total can be checked
  * against the book, and a tie means a tie after them.
+ *
+ * `editing` is a saved sheet being corrected: the book's score and the
+ * tiebreaker start as they were saved, and finishing saves over it.
  */
-const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
-    const [ourScore, setOurScore] = useState('');
-    const [opponentScore, setOpponentScore] = useState('');
+const asField = (value) => (value === null || value === undefined ? '' : String(value));
+
+const SubmitDialog = ({ open, draft, dual, onClose, onConfirm, editing = false }) => {
+    const [ourScore, setOurScore] = useState(asField(draft.officialOurScore));
+    const [opponentScore, setOpponentScore] = useState(asField(draft.officialOpponentScore));
     const [acknowledged, setAcknowledged] = useState(false);
-    const [tiebreakWinner, setTiebreakWinner] = useState(null);
+    const [tiebreakWinner, setTiebreakWinner] = useState(draft.tiebreakWinner || null);
 
     const undecided = (draft.bouts || []).filter((bout) => !isDecided(bout));
     const opponent = draft.opponentSchool || 'Opponent';
@@ -68,7 +73,7 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth className="ls-dialog app-fields">
-            <DialogTitle>Finish this dual</DialogTitle>
+            <DialogTitle>{editing ? 'Save changes to this dual' : 'Finish this dual'}</DialogTitle>
             <DialogContent dividers>
                 <Box className="ls-submit-score">
                     <Box>
@@ -210,7 +215,7 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                     Keep scoring
                 </Button>
                 <Button onClick={confirm} variant="contained" className="ls-primary-button" disabled={blocked}>
-                    Finish dual
+                    {editing ? 'Save changes' : 'Finish dual'}
                 </Button>
             </DialogActions>
         </Dialog>

@@ -1,9 +1,25 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useHistory } from 'react-router-dom';
 import { getWrestlers } from '../services/rosterService';
-import { getDraft, saveDraft, deleteDraft, isTournamentDraft, DraftStoreError } from './storage/draftStore';
+import { getSchools } from '../services/schoolService';
+import {
+    getDraft,
+    saveDraft,
+    deleteDraft,
+    isTournamentDraft,
+    createDualEditDraft,
+    editDraftId,
+    openEditDraft,
+    DraftStoreError,
+} from './storage/draftStore';
 import { readCachedRoster, writeCachedRoster } from './storage/rosterCache';
-import { getScoresheet, submitScoresheet, isServerId, dualSheetFromServer } from './services/scoresheetApi';
+import {
+    getScoresheet,
+    submitScoresheet,
+    updateScoresheet,
+    isServerId,
+    dualSheetFromServer,
+} from './services/scoresheetApi';
 import {
     addDeduction,
     addEvent,
@@ -19,12 +35,22 @@ import {
 import { canEditScoresheets } from './permissions';
 import ScoringWorkspace from './components/ScoringWorkspace';
 
+/** A draft lookup that never throws: only used to label a button. */
+const safeGetDraft = (draftId) => {
+    try {
+        return getDraft(draftId);
+    } catch (err) {
+        return null;
+    }
+};
+
 const ScoresheetWorkspaceContainer = () => {
     const { id } = useParams();
     const history = useHistory();
 
     const [draft, setDraft] = useState(null);
     const [roster, setRoster] = useState(readCachedRoster);
+    const [schools, setSchools] = useState([]);
     const [activeWeight, setActiveWeight] = useState(null);
     const [notFound, setNotFound] = useState(false);
     const [error, setError] = useState(null);
@@ -96,7 +122,17 @@ const ScoresheetWorkspaceContainer = () => {
                 console.error('Error fetching roster:', err);
             }
         };
+        const loadSchools = async () => {
+            try {
+                const response = await getSchools();
+                setSchools(response?.data || []);
+            } catch (err) {
+                // The school can always be typed, so the directory is optional.
+                console.error('Error fetching schools:', err);
+            }
+        };
         loadRoster();
+        loadSchools();
     }, []);
 
     /**
@@ -105,38 +141,62 @@ const ScoresheetWorkspaceContainer = () => {
      * A draft is the only copy of a dual in progress, so nothing is batched or
      * deferred -- a change that has been made is a change that has been written.
      */
+    const updateDraft = useCallback((updater) => {
+        setDraft((current) => {
+            if (!current) return current;
+            const next = updater(current);
+            try {
+                saveDraft(next);
+                setError(null);
+            } catch (err) {
+                setError(
+                    err instanceof DraftStoreError ? err.message : 'That change could not be saved to this device.',
+                );
+            }
+            return next;
+        });
+    }, []);
+
     const updateBout = useCallback(
-        (weight, updater) => {
-            setDraft((current) => {
-                if (!current) return current;
-                const next = {
-                    ...current,
-                    bouts: current.bouts.map((bout) => (bout.weight === weight ? updater(bout) : bout)),
-                };
-                try {
-                    saveDraft(next);
-                    setError(null);
-                } catch (err) {
-                    setError(
-                        err instanceof DraftStoreError
-                            ? err.message
-                            : 'That change could not be saved to this device.',
-                    );
-                }
-                return next;
-            });
-        },
-        [],
+        (weight, updater) =>
+            updateDraft((current) => ({
+                ...current,
+                bouts: current.bouts.map((bout) => (bout.weight === weight ? updater(bout) : bout)),
+            })),
+        [updateDraft],
     );
+
+    /** Start correcting this stored dual, or pick up an edit already started on this device. */
+    const handleEdit = () => {
+        try {
+            const editDraft = openEditDraft(draft, createDualEditDraft);
+            history.push(`/scoresheet/${editDraft.id}`);
+        } catch (err) {
+            setError(err instanceof DraftStoreError ? err.message : 'That scoresheet could not be opened for editing.');
+        }
+    };
+
+    const handleDiscardEdit = () => {
+        if (!window.confirm('Throw away these changes? The saved scoresheet stays as it is.')) return;
+        try {
+            deleteDraft(draft.id);
+        } catch (err) {
+            console.error('Draft could not be cleared:', err);
+        }
+        history.push(`/scoresheet/${draft.editOf}`);
+    };
 
     const handleSubmit = async ({ officialOurScore, officialOpponentScore, tiebreakWinner }) => {
         setSubmitting(true);
         setError(null);
 
         const payload = { ...draft, officialOurScore, officialOpponentScore, tiebreakWinner };
+        const editing = Boolean(draft.editOf);
 
         try {
-            const { data } = await submitScoresheet(payload);
+            const { data } = editing
+                ? await updateScoresheet(draft.editOf, payload)
+                : await submitScoresheet(payload);
             // Only once the server has it is the local copy safe to remove.
             try {
                 deleteDraft(draft.id);
@@ -147,6 +207,22 @@ const ScoresheetWorkspaceContainer = () => {
         } catch (err) {
             const status = err?.response?.status;
             const body = err?.response?.data;
+
+            if (editing) {
+                // Keep what was chosen at Save, so trying again does not ask twice.
+                updateDraft((current) => ({ ...current, officialOurScore, officialOpponentScore, tiebreakWinner }));
+                const problems = body?.problems ? ` (${body.problems.join('; ')})` : '';
+                const why = body?.error ? `${body.error}${problems}` : 'The changes could not be saved.';
+                setError(
+                    status === 401 || status === 403
+                        ? 'Your session expired or cannot edit scoresheets. Sign in again and press Save — your changes are still on this device.'
+                        : body?.saved
+                        ? `Your changes were saved to scoresheet #${draft.editOf}, but it could not be recorded: ${why} Fix it here and save again.`
+                        : `${why} Nothing was changed, and your changes are still on this device.`,
+                );
+                setSubmitting(false);
+                return;
+            }
 
             // A session that lapsed mid-dual is the likeliest failure here, and
             // the one worth naming precisely -- the draft is untouched, so the
@@ -287,6 +363,9 @@ const ScoresheetWorkspaceContainer = () => {
         },
 
         onSubmit: handleSubmit,
+
+        onSetDetails: ({ matchDate, opponentSchool, opponentSchoolId, venue, level }) =>
+            updateDraft((current) => ({ ...current, matchDate, opponentSchool, opponentSchoolId, venue, level })),
     };
 
     return (
@@ -299,6 +378,10 @@ const ScoresheetWorkspaceContainer = () => {
             readOnly={readOnly}
             fromServer={fromServer}
             submitting={submitting}
+            schools={schools}
+            onEdit={fromServer ? handleEdit : undefined}
+            editStarted={fromServer && Boolean(safeGetDraft(editDraftId(id)))}
+            onDiscardEdit={draft?.editOf ? handleDiscardEdit : undefined}
             {...handlers}
         />
     );

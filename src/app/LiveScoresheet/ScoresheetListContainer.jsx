@@ -52,6 +52,7 @@ const localTournamentRow = (draft) => {
         // No team score: a tournament sheet is a single bout.
         ourScore: null,
         opponentScore: null,
+        editOf: draft.editOf || null,
         draft,
     };
 };
@@ -88,6 +89,7 @@ const localRow = (draft) => {
         opponentScore,
         decidedCount,
         boutCount: (draft.bouts || []).length,
+        editOf: draft.editOf || null,
         draft,
     };
 };

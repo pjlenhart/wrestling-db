@@ -18,7 +18,9 @@ import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
 import Typography from '@mui/material/Typography';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import BoutGrid from './BoutGrid';
+import { TournamentDetailsDialog } from './SheetDetailsDialog';
 import BoutPanel from './BoutPanel';
 import QuickResult from './QuickResult';
 import { TOURNAMENT_STEPS } from './ScoringHelp';
@@ -71,14 +73,14 @@ const blockersOf = (draft, derived) => {
     return blockers;
 };
 
-const RecordDialog = ({ open, draft, derived, onClose, onConfirm }) => {
+const RecordDialog = ({ open, draft, derived, onClose, onConfirm, editing = false }) => {
     const blockers = blockersOf(draft, derived);
     const summary = describeResult(derived);
     const { bout } = draft;
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth className="ls-dialog app-fields">
-            <DialogTitle>Record this bout</DialogTitle>
+            <DialogTitle>{editing ? 'Save changes to this bout' : 'Record this bout'}</DialogTitle>
             <DialogContent dividers>
                 <Typography variant="body2" color="text.secondary">
                     {draft.tournament} &middot; {draft.matchDate} &middot; {bout.weight} lbs
@@ -133,7 +135,7 @@ const RecordDialog = ({ open, draft, derived, onClose, onConfirm }) => {
                     className="ls-primary-button"
                     disabled={blockers.length > 0}
                 >
-                    Record bout
+                    {editing ? 'Save changes' : 'Record bout'}
                 </Button>
             </DialogActions>
         </Dialog>
@@ -195,9 +197,14 @@ const TournamentWorkspace = ({
     onSetMode,
     onSetQuick,
     onSetFallTime,
+    onSetDetails,
+    onEdit,
+    editStarted = false,
+    onDiscardEdit,
     ...boutHandlers
 }) => {
     const [recordOpen, setRecordOpen] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
 
     const derived = useMemo(() => (draft ? deriveTournamentBout(sheetOf(draft)) : null), [draft]);
     const rules = useMemo(() => (draft ? rulesForDate(draft.matchDate) : null), [draft]);
@@ -222,6 +229,7 @@ const TournamentWorkspace = ({
     }
 
     const { bout } = draft;
+    const editing = Boolean(draft.editOf);
     const quick = bout.mode === MODE_QUICK;
     const selectedSchool = schools.find((school) => school.school_id === draft.opponentSchoolId) || null;
 
@@ -235,6 +243,17 @@ const TournamentWorkspace = ({
                 <Box className="ls-scorebar-meta">
                     <Typography className="ls-scorebar-opponent" noWrap title={draft.tournament}>
                         {draft.tournament}
+                        {!readOnly && onSetDetails && (
+                            <IconButton
+                                size="small"
+                                aria-label="Change the tournament or date"
+                                title="Change the tournament or date"
+                                onClick={() => setDetailsOpen(true)}
+                                sx={{ ml: 0.5, p: 0.25 }}
+                            >
+                                <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                        )}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                         {draft.matchDate} &middot; {bout.weight} lbs
@@ -244,6 +263,12 @@ const TournamentWorkspace = ({
                 {/* No score here: a dual's bar holds the team score, and a
                     single bout has none. Each wrestler's points sit on the pad. */}
 
+                {fromServer && canEditScoresheets() && onEdit && (
+                    <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={onEdit}>
+                        {editStarted ? 'Continue editing' : 'Edit'}
+                    </Button>
+                )}
+
                 {!readOnly && (
                     <Button
                         variant="contained"
@@ -251,7 +276,7 @@ const TournamentWorkspace = ({
                         disabled={submitting}
                         onClick={() => setRecordOpen(true)}
                     >
-                        {submitting ? 'Recording…' : 'Record'}
+                        {submitting ? 'Saving…' : editing ? 'Save' : 'Record'}
                     </Button>
                 )}
             </Paper>
@@ -259,6 +284,24 @@ const TournamentWorkspace = ({
             {error && (
                 <Alert severity="error" sx={{ mb: 2 }}>
                     {error}
+                </Alert>
+            )}
+
+            {editing && (
+                <Alert
+                    severity="warning"
+                    sx={{ mb: 2 }}
+                    action={
+                        onDiscardEdit && (
+                            <Button color="inherit" size="small" onClick={onDiscardEdit}>
+                                Discard changes
+                            </Button>
+                        )
+                    }
+                >
+                    Editing saved scoresheet #{draft.editOf}
+                    {bout.matchId ? ` (match #${bout.matchId})` : ''}. Nothing on the site changes until you press
+                    Save. The change is kept on this device until then.
                 </Alert>
             )}
 
@@ -427,8 +470,21 @@ const TournamentWorkspace = ({
                 onDecline={onDeclineRematch}
             />
 
+            {onSetDetails && (
+                <TournamentDetailsDialog
+                    open={detailsOpen}
+                    draft={draft}
+                    onClose={() => setDetailsOpen(false)}
+                    onSave={(details) => {
+                        onSetDetails(details);
+                        setDetailsOpen(false);
+                    }}
+                />
+            )}
+
             <RecordDialog
                 open={recordOpen}
+                editing={editing}
                 draft={draft}
                 derived={derived}
                 onClose={() => setRecordOpen(false)}

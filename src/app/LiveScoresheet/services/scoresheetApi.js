@@ -22,6 +22,25 @@ export async function getScoresheet(id) {
     return http.get(`${apiEndpoint}/${id}`);
 }
 
+/** What a dual sends, new or corrected. */
+const dualPayload = (draft) => ({
+    matchDate: draft.matchDate,
+    opponentSchool: draft.opponentSchool,
+    opponentSchoolId: draft.opponentSchoolId,
+    venue: draft.venue,
+    startingWeight: draft.startingWeight,
+    // The server tags the opponent's name with these: 'Carver (Girls)',
+    // 'Carver (JV)'. A draft from before there were two ladders has no
+    // division; the weights say which it is.
+    division: dualDivisionOf(draft.division, draft.bouts),
+    level: levelOf(draft.level),
+    bouts: draft.bouts,
+    officialOurScore: draft.officialOurScore,
+    officialOpponentScore: draft.officialOpponentScore,
+    // 'ours' or 'theirs' when the bouts tie: the winner's extra point.
+    tiebreakWinner: draft.tiebreakWinner || null,
+});
+
 /**
  * Submit a finished dual.
  *
@@ -30,27 +49,17 @@ export async function getScoresheet(id) {
  * not evidence.
  */
 export async function submitScoresheet(draft) {
-    return http.post(
-        `${apiEndpoint}/`,
-        {
-            matchDate: draft.matchDate,
-            opponentSchool: draft.opponentSchool,
-            opponentSchoolId: draft.opponentSchoolId,
-            venue: draft.venue,
-            startingWeight: draft.startingWeight,
-            // The server tags the opponent's name with these: 'Carver (Girls)',
-            // 'Carver (JV)'. A draft from before there were two ladders has no
-            // division; the weights say which it is.
-            division: dualDivisionOf(draft.division, draft.bouts),
-            level: levelOf(draft.level),
-            bouts: draft.bouts,
-            officialOurScore: draft.officialOurScore,
-            officialOpponentScore: draft.officialOpponentScore,
-            // 'ours' or 'theirs' when the bouts tie: the winner's extra point.
-            tiebreakWinner: draft.tiebreakWinner || null,
-        },
-        { headers: authHeader() },
-    );
+    return http.post(`${apiEndpoint}/`, dualPayload(draft), { headers: authHeader() });
+}
+
+/**
+ * Save a corrected dual over stored sheet `id`.
+ *
+ * A recorded dual is rewritten in place on the server -- the team match and
+ * its bouts keep their ids -- or not at all.
+ */
+export async function updateScoresheet(id, draft) {
+    return http.put(`${apiEndpoint}/${id}`, dualPayload(draft), { headers: authHeader() });
 }
 
 /**
@@ -59,18 +68,21 @@ export async function submitScoresheet(draft) {
  * The same rule as a dual: only the marks, or the quick result as typed, are
  * sent. What gets recorded is derived again on the server.
  */
+const tournamentPayload = (draft) => ({
+    tournament: draft.tournament,
+    matchDate: draft.matchDate,
+    opponentSchool: draft.opponentSchool,
+    opponentSchoolId: draft.opponentSchoolId,
+    bout: draft.bout,
+});
+
 export async function submitTournamentBout(draft) {
-    return http.post(
-        `${apiEndpoint}/tournament`,
-        {
-            tournament: draft.tournament,
-            matchDate: draft.matchDate,
-            opponentSchool: draft.opponentSchool,
-            opponentSchoolId: draft.opponentSchoolId,
-            bout: draft.bout,
-        },
-        { headers: authHeader() },
-    );
+    return http.post(`${apiEndpoint}/tournament`, tournamentPayload(draft), { headers: authHeader() });
+}
+
+/** Save a corrected tournament bout over stored sheet `id`. It keeps its match id. */
+export async function updateTournamentSheet(id, draft) {
+    return http.put(`${apiEndpoint}/${id}`, tournamentPayload(draft), { headers: authHeader() });
 }
 
 /**
@@ -105,6 +117,9 @@ export const dualSheetFromServer = (row) => ({
     bouts: row.bouts || [],
     officialOurScore: row.official_our_score,
     officialOpponentScore: row.official_opponent_score,
+    // What was recorded, tiebreaker point included: the bouts cannot show it.
+    storedOurScore: row.our_score,
+    storedOpponentScore: row.opponent_score,
     report: row.report,
     teamMatchId: row.team_match_id,
 });
@@ -140,7 +155,9 @@ const scoresheetApi = {
     getScoresheets,
     getScoresheet,
     submitScoresheet,
+    updateScoresheet,
     submitTournamentBout,
+    updateTournamentSheet,
     commitScoresheet,
     deleteScoresheet,
     isServerId,

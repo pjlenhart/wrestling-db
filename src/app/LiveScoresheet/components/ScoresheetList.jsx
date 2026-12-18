@@ -156,7 +156,7 @@ const ScoresheetCard = ({ row, canEdit, onDelete, onCommit, inGroup = false }) =
             <Box className="ls-card-foot">
                 <Chip
                     size="small"
-                    label={isLocal ? 'On this device' : row.status}
+                    label={isLocal ? (row.editOf ? `Editing #${row.editOf}` : 'On this device') : row.status}
                     icon={isLocal ? <PhoneIphoneIcon /> : undefined}
                     className={`ls-card-chip ls-card-chip-${outcome}`}
                     variant="outlined"

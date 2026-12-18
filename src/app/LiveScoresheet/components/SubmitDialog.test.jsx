@@ -85,3 +85,15 @@ test('a deduction with no tie shows the final score after it', () => {
     expect(screen.getByText(/29\s*–\s*30/)).toBeInTheDocument();
     expect(finish()).toBeEnabled();
 });
+
+test('saving an edit starts from what was saved', () => {
+    const onConfirm = jest.fn();
+    const saved = { ...draft, officialOurScore: 30, officialOpponentScore: 31, tiebreakWinner: 'theirs' };
+    render(<SubmitDialog open editing draft={saved} dual={dual(30, 30)} onClose={() => {}} onConfirm={onConfirm} />);
+
+    expect(screen.getByText('Save changes to this dual')).toBeInTheDocument();
+    expect(screen.getByLabelText('Our score')).toHaveValue(30);
+    expect(screen.getByText('Final, with the tiebreaker')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(onConfirm).toHaveBeenCalledWith({ officialOurScore: 30, officialOpponentScore: 31, tiebreakWinner: 'theirs' });
+});

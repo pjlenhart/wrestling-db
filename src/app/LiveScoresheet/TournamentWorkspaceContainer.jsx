@@ -2,13 +2,23 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useParams, useHistory } from 'react-router-dom';
 import { getWrestlers } from '../services/rosterService';
 import { getSchools } from '../services/schoolService';
-import { getDraft, saveDraft, deleteDraft, isTournamentDraft, DraftStoreError } from './storage/draftStore';
+import {
+    getDraft,
+    saveDraft,
+    deleteDraft,
+    isTournamentDraft,
+    createTournamentEditDraft,
+    editDraftId,
+    openEditDraft,
+    DraftStoreError,
+} from './storage/draftStore';
 import { readCachedRoster, writeCachedRoster } from './storage/rosterCache';
 import {
     ALREADY_RECORDED,
     commitScoresheet,
     getScoresheet,
     submitTournamentBout,
+    updateTournamentSheet,
     isServerId,
     tournamentSheetFromServer,
 } from './services/scoresheetApi';
@@ -22,6 +32,15 @@ import {
 } from './scoring/liveBout';
 import { canEditScoresheets } from './permissions';
 import TournamentWorkspace from './components/TournamentWorkspace';
+
+/** A draft lookup that never throws: only used to label a button. */
+const safeGetDraft = (draftId) => {
+    try {
+        return getDraft(draftId);
+    } catch (err) {
+        return null;
+    }
+};
 
 const TournamentWorkspaceContainer = () => {
     const { id } = useParams();
@@ -149,7 +168,65 @@ const TournamentWorkspaceContainer = () => {
         history.push(`/scoresheet/tournament/${scoresheetId}`);
     };
 
+    /** Start correcting this stored bout, or pick up an edit already started on this device. */
+    const handleEdit = () => {
+        try {
+            const editDraft = openEditDraft(draft, createTournamentEditDraft);
+            history.push(`/scoresheet/tournament/${editDraft.id}`);
+        } catch (err) {
+            setError(err instanceof DraftStoreError ? err.message : 'That scoresheet could not be opened for editing.');
+        }
+    };
+
+    const handleDiscardEdit = () => {
+        if (!window.confirm('Throw away these changes? The saved scoresheet stays as it is.')) return;
+        try {
+            deleteDraft(draft.id);
+        } catch (err) {
+            console.error('Draft could not be cleared:', err);
+        }
+        history.push(`/scoresheet/tournament/${draft.editOf}`);
+    };
+
+    /**
+     * Save a correction over the stored sheet.
+     *
+     * The same rematch question as a new bout: the server refuses a bout that
+     * matches another on record, and a yes sends it again marked as a rematch.
+     */
+    const saveEdit = async (sheet) => {
+        setSubmitting(true);
+        setError(null);
+        try {
+            await updateTournamentSheet(sheet.editOf, sheet);
+            finishRecorded(sheet.editOf);
+        } catch (err) {
+            const status = err?.response?.status;
+            const body = err?.response?.data;
+            if (status === 409 && body?.code === ALREADY_RECORDED) {
+                setRematch({ edit: true, matchIds: body.details?.matchIds || [] });
+                setSubmitting(false);
+                return;
+            }
+            const problems = body?.problems ? ` (${body.problems.join('; ')})` : '';
+            const why = body?.error ? `${body.error}${problems}` : 'The changes could not be saved.';
+            setError(
+                status === 401 || status === 403
+                    ? 'Your session expired or cannot edit scoresheets. Sign in again and press Save — your changes are still on this device.'
+                    : body?.saved
+                    ? `Your changes were saved to scoresheet #${sheet.editOf}, but it could not be recorded: ${why} Fix it here and save again.`
+                    : `${why} Nothing was changed, and your changes are still on this device.`,
+            );
+            setSubmitting(false);
+        }
+    };
+
     const handleSubmit = async () => {
+        if (draft.editOf) {
+            await saveEdit(draft);
+            return;
+        }
+
         setSubmitting(true);
         setError(null);
 
@@ -191,6 +268,14 @@ const TournamentWorkspaceContainer = () => {
     };
 
     const handleConfirmRematch = async () => {
+        if (rematch.edit) {
+            setRematch(null);
+            const next = { ...draft, bout: { ...draft.bout, rematch: true } };
+            updateDraft(() => next);
+            await saveEdit(next);
+            return;
+        }
+
         const { scoresheetId } = rematch;
         setRematch(null);
         setSubmitting(true);
@@ -209,6 +294,12 @@ const TournamentWorkspaceContainer = () => {
 
     const handleDeclineRematch = () => {
         setRematch(null);
+        if (draft.editOf) {
+            setError(
+                'Not saved: that bout is already on the record. Your changes are still on this device; check the bout against the one on record.',
+            );
+            return;
+        }
         setError(
             'Not recorded: that bout is already on the record. This copy is still saved on this device, so check it against the one on record and delete whichever is wrong.',
         );
@@ -267,6 +358,8 @@ const TournamentWorkspaceContainer = () => {
         onSetFallTime: (fallTime) => updateBout((bout) => ({ ...bout, fallTime })),
 
         onSubmit: handleSubmit,
+
+        onSetDetails: ({ tournament, matchDate }) => updateDraft((current) => ({ ...current, tournament, matchDate })),
     };
 
     return (
@@ -282,6 +375,9 @@ const TournamentWorkspaceContainer = () => {
             rematch={rematch}
             onConfirmRematch={handleConfirmRematch}
             onDeclineRematch={handleDeclineRematch}
+            onEdit={fromServer ? handleEdit : undefined}
+            editStarted={fromServer && Boolean(safeGetDraft(editDraftId(id)))}
+            onDiscardEdit={draft?.editOf ? handleDiscardEdit : undefined}
             {...handlers}
         />
     );
