@@ -6,6 +6,8 @@ import { Card, Note, Point, Points, Table, Tile, Tiles } from './parts';
 const ESCAPE_CAVEAT =
     "Not every escape we give up is a lost ride. Sometimes the plan is to let the opponent up and take them down again, depending on the wrestler and the situation in the bout, and a scoresheet can't tell the two apart.";
 
+const PERIOD_NAMES = ['1st', '2nd', '3rd'];
+
 const sumPins = (list) => list.reduce((a, b) => a + b, 0);
 
 const TeamPanel = ({ t }) => {
@@ -67,9 +69,11 @@ const TeamPanel = ({ t }) => {
                         </Point>
                         {t.periods.won + t.periods.lost + t.periods.tied > 0 && (
                             <Point lead="Periods">
-                                Won {t.periods.won}, lost {t.periods.lost} and tied {t.periods.tied} of the regulation
-                                periods wrestled. {rec(t.periods.more)} in bouts where we won more periods than the
-                                opponent, {rec(t.periods.fewer)} where we won fewer.
+                                Periods won–lost by period: {t.periods.byPeriod
+                                    .filter((r) => r.won + r.lost + r.tied)
+                                    .map((r) => `${PERIOD_NAMES[r.period - 1]} ${r.won}–${r.lost}`)
+                                    .join(', ')}
+                                {t.periods.tied ? `, with ${t.periods.tied} tied` : ''}.
                             </Point>
                         )}
                         {showFalls && (
@@ -80,7 +84,7 @@ const TeamPanel = ({ t }) => {
                             </Point>
                         )}
                         {minors && (
-                            <Point lead="Close bouts">
+                            <Point lead="Close decisions">
                                 {minors.w}–{minors.l} in minor decisions.
                                 {onePointLosses.length > 0 &&
                                     ` Lost by a point: ${onePointLosses

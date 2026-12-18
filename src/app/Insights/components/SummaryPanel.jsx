@@ -75,7 +75,6 @@ const TeamCard = ({ t, onOpen }) => (
 const SummaryPanel = ({ data, onTeam }) => {
     const teams = TEAM_IDS.map((id) => data.teams[id]).filter((t) => t.bouts.length);
     const { us, them } = data.overall;
-    const periods = data.overallPeriods;
     const last = (t) => data.comparison?.teams[t.team.id]?.last;
     // Only say it while it's true for every team.
     const firstScoreDecides = teams.every(
@@ -90,13 +89,6 @@ const SummaryPanel = ({ data, onTeam }) => {
                     We're <strong className="ins-nowrap">{rec(us)}</strong> when we score first and{' '}
                     <strong className="ins-nowrap">{rec(them)}</strong> when
                     they do.
-                    {periods.more.w + periods.more.l > 0 && (
-                        <>
-                            {' '}
-                            Win more periods than the opponent and we're{' '}
-                            <strong className="ins-nowrap">{rec(periods.more)}</strong>.
-                        </>
-                    )}
                 </p>
             </div>
 
@@ -115,54 +107,25 @@ const SummaryPanel = ({ data, onTeam }) => {
                 />
             </Card>
 
-            <div className="ins-grid-2">
-                <Card
-                    title="Win the periods, win the bout"
-                    subtitle="Regulation periods in wrestled bouts with a scoresheet, and each team's record by who won more of them."
-                >
-                    <Table
-                        caption="Periods won and bout results"
-                        rowKey={(t) => t.team.id}
-                        columns={[
-                            { key: 'team', label: 'Team', align: 'left', render: (t) => t.team.label },
-                            {
-                                key: 'periods',
-                                label: 'Periods W–L–T',
-                                render: (t) => `${t.periods.won}–${t.periods.lost}–${t.periods.tied}`,
-                            },
-                            { key: 'more', label: 'Won more', render: (t) => rec(t.periods.more) },
-                            { key: 'even', label: 'Split', render: (t) => rec(t.periods.even) },
-                            { key: 'fewer', label: 'Won fewer', render: (t) => rec(t.periods.fewer) },
-                        ]}
-                        rows={teams}
-                    />
-                    <p className="ins-small">
-                        A period goes to whoever outscored the other in it. The period a bout ends in early, by fall
-                        or tech fall, goes to the bout's winner, and a period with no score or an even score is a tie.
-                        Overtime isn't counted.
-                    </p>
-                </Card>
-
-                <Card
-                    title="Point share"
-                    subtitle="Our part of all the match points scored in wrestled bouts, with each period's share under it."
-                >
-                    <PointShareChart
-                        rows={teams.map((t) => {
-                            const before = last(t);
-                            return {
-                                label: t.team.label,
-                                ...t.points,
-                                detail: `${periodShares(t)}${
-                                    before && before.bouts && before.pointShare !== null
-                                        ? ` · last season by now ${pct(before.pointShare)}`
-                                        : ''
-                                }`,
-                            };
-                        })}
-                    />
-                </Card>
-            </div>
+            <Card
+                title="Point share"
+                subtitle="Our part of all the match points scored in wrestled bouts, with each period's share under it."
+            >
+                <PointShareChart
+                    rows={teams.map((t) => {
+                        const before = last(t);
+                        return {
+                            label: t.team.label,
+                            ...t.points,
+                            detail: `${periodShares(t)}${
+                                before && before.bouts && before.pointShare !== null
+                                    ? ` · last season by now ${pct(before.pointShare)}`
+                                    : ''
+                            }`,
+                        };
+                    })}
+                />
+            </Card>
 
             <Card
                 title="Strengths and areas to work on"

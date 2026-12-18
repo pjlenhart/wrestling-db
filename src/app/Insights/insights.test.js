@@ -220,8 +220,11 @@ describe('periods and point share', () => {
         // Al's pin wins his 1st, Bo's pin loses his; Al's decision went
         // lost (T3 to E1), won (T3 to E1), won (N2).
         expect(p).toMatchObject({ won: 3, lost: 2, tied: 0 });
-        expect(p.more).toEqual({ w: 2, l: 0 });
-        expect(p.fewer).toEqual({ w: 0, l: 1 });
+        expect(p.byPeriod).toEqual([
+            { period: 1, won: 1, lost: 2, tied: 0 },
+            { period: 2, won: 1, lost: 0, tied: 0 },
+            { period: 3, won: 1, lost: 0, tied: 0 },
+        ]);
         expect(p.first.lost).toEqual({ w: 1, l: 1 });
     });
 
@@ -236,6 +239,8 @@ describe('strengths and areas to work on', () => {
     const team = (over = {}) => ({
         scoring: {
             takedowns: { us: 30, them: 10 },
+            escapes: { us: 7, them: 3 },
+            reversals: { us: 1, them: 0 },
             moreTakedowns: { w: 12, l: 1 },
             fewerTakedowns: { w: 1, l: 4 },
             pins: { us: [2, 1, 0] },
@@ -264,6 +269,35 @@ describe('strengths and areas to work on', () => {
         expect(f.working[0].text).toContain('75% of the takedowns (30–10)');
         expect(f.work.map((x) => x.id)).toEqual(['ride']);
         expect(f.work[0].text).toContain('cut on purpose');
+    });
+
+    it('judges bottom by whole-bout escapes and reversals, and near fall given up', () => {
+        // 8 outs against 10 takedowns, 1 of 10 straight to near fall: a strength.
+        expect(focusAreas(team()).working.find((x) => x.id === 'bottom').text).toBe(
+            "We escaped or reversed 8 times against opponents' 10 takedowns, and only 10% of their takedowns go straight to near fall.",
+        );
+        const stuck = {
+            scoring: { ...team().scoring, escapes: { us: 3, them: 3 }, reversals: { us: 1, them: 0 } },
+            afterTakedown: { ...team().afterTakedown, theirs: { n: 10, pin: 5, nearFall: 2, out: 2, nothing: 1, other: 0 } },
+        };
+        const quiet = focusAreas(team(stuck)).work.find((x) => x.id === 'bottom');
+        expect(quiet.text).toBe("We escaped or reversed only 4 times against opponents' 10 takedowns.");
+        const falls = focusAreas(team({ ...stuck, falls: { total: 6, bouts: 20 } })).work.find((x) => x.id === 'bottom');
+        expect(falls.text).toContain('50% of their takedowns end with us pinned before we score.');
+    });
+
+    it('counts close decisions by the margin too', () => {
+        const dec = (result, f, a) => ({ wrestled: true, result, method: 'Minor Decision', pointsFor: f, pointsAgainst: a });
+        const f = focusAreas(
+            team({
+                methods: [{ method: 'Minor Decision', w: 2, l: 3 }],
+                onePoint: [{ result: 'Loss' }],
+                bouts: [dec('Win', 4, 2), dec('Loss', 7, 8), dec('Loss', 5, 8), dec('Win', 9, 3), dec('Loss', 2, 7)],
+            }),
+        );
+        expect(f.work.find((x) => x.id === 'close').text).toBe(
+            '2–3 in minor decisions, 1–2 when the margin is 3 points or fewer, with 1 lost by a single point.',
+        );
     });
 
     it('mentions 1st-period falls only when they are a real pattern', () => {

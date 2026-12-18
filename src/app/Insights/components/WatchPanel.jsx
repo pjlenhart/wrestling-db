@@ -106,7 +106,7 @@ const WatchPanel = ({ data }) => {
 
             <Card
                 title="Right after a takedown"
-                subtitle="The next score in the same period after the opponent's takedown, and after ours. Penalty points are skipped."
+                subtitle="The next score in the same period after the opponent's takedown, and after ours. Only the rest of that period counts, so an escape at the start of the next period isn't here. Penalty points are skipped."
             >
                 <div className="ins-grid-3">
                     {teams.map((t) => (
