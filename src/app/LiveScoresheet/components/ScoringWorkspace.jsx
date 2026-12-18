@@ -14,9 +14,11 @@ import { useTheme } from '@mui/material/styles';
 import ArrowBackIosNewIcon from '@mui/icons-material/ArrowBackIosNew';
 import ArrowForwardIosIcon from '@mui/icons-material/ArrowForwardIos';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import BoutGrid from './BoutGrid';
 import BoutPanel from './BoutPanel';
 import SubmitDialog from './SubmitDialog';
+import { DualDetailsDialog } from './SheetDetailsDialog';
 import { deriveLiveDual, rulesForDate } from '../scoring/liveBout';
 import { canEditScoresheets } from '../permissions';
 import { dualName, untagged } from '../../common/dualName';
@@ -31,14 +33,20 @@ const ScoringWorkspace = ({
     readOnly,
     fromServer,
     submitting,
+    schools = [],
     onSelectBout,
     onSubmit,
+    onEdit,
+    editStarted = false,
+    onDiscardEdit,
+    onSetDetails,
     ...boutHandlers
 }) => {
     const theme = useTheme();
     const wide = useMediaQuery(theme.breakpoints.up('lg'));
     const [tab, setTab] = useState(0);
     const [submitOpen, setSubmitOpen] = useState(false);
+    const [detailsOpen, setDetailsOpen] = useState(false);
 
     const dual = useMemo(() => (draft ? deriveLiveDual(draft) : null), [draft]);
     const rules = useMemo(() => (draft ? rulesForDate(draft.matchDate) : null), [draft]);
@@ -63,6 +71,12 @@ const ScoringWorkspace = ({
     }
 
     const opponentTeam = untagged(draft.opponentSchool) || 'Opponent';
+    const editing = Boolean(draft.editOf);
+    // A stored sheet shows what was recorded: a tiebreaker point is in that
+    // score and on no bout.
+    const recorded = fromServer && draft.storedOurScore !== null && draft.storedOurScore !== undefined;
+    const ours = recorded ? draft.storedOurScore : dual.ourScore;
+    const theirs = recorded ? draft.storedOpponentScore : dual.opponentScore;
     const index = draft.bouts.findIndex((b) => b.weight === activeWeight);
     const activeBout = index >= 0 ? draft.bouts[index] : draft.bouts[0];
     const step = (delta) => {
@@ -103,6 +117,17 @@ const ScoringWorkspace = ({
                     <Typography className="ls-scorebar-opponent" noWrap>
                         {draft.venue === 'Away' ? 'at ' : 'vs '}
                         {dualName(draft.opponentSchool, draft.division, draft.level)}
+                        {!readOnly && onSetDetails && (
+                            <IconButton
+                                size="small"
+                                aria-label="Change the date or opponent"
+                                title="Change the date or opponent"
+                                onClick={() => setDetailsOpen(true)}
+                                sx={{ ml: 0.5, p: 0.25 }}
+                            >
+                                <EditOutlinedIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                        )}
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
                         {draft.matchDate} &middot; {dual.decidedCount} of {draft.bouts.length} scored
@@ -110,14 +135,16 @@ const ScoringWorkspace = ({
                 </Box>
 
                 <Box className="ls-scorebar-score">
-                    <span className={dual.ourScore >= dual.opponentScore ? 'ls-score-lead' : ''}>
-                        {dual.ourScore}
-                    </span>
+                    <span className={ours >= theirs ? 'ls-score-lead' : ''}>{ours}</span>
                     <span className="ls-score-dash">&ndash;</span>
-                    <span className={dual.opponentScore > dual.ourScore ? 'ls-score-lead' : ''}>
-                        {dual.opponentScore}
-                    </span>
+                    <span className={theirs > ours ? 'ls-score-lead' : ''}>{theirs}</span>
                 </Box>
+
+                {fromServer && canEditScoresheets() && onEdit && (
+                    <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={onEdit}>
+                        {editStarted ? 'Continue editing' : 'Edit'}
+                    </Button>
+                )}
 
                 {!readOnly && (
                     <Button
@@ -126,7 +153,7 @@ const ScoringWorkspace = ({
                         disabled={submitting}
                         onClick={() => setSubmitOpen(true)}
                     >
-                        {submitting ? 'Submitting…' : 'Finish'}
+                        {submitting ? 'Saving…' : editing ? 'Save' : 'Finish'}
                     </Button>
                 )}
             </Paper>
@@ -134,6 +161,24 @@ const ScoringWorkspace = ({
             {error && (
                 <Alert severity="error" sx={{ mb: 2 }}>
                     {error}
+                </Alert>
+            )}
+
+            {editing && (
+                <Alert
+                    severity="warning"
+                    sx={{ mb: 2 }}
+                    action={
+                        onDiscardEdit && (
+                            <Button color="inherit" size="small" onClick={onDiscardEdit}>
+                                Discard changes
+                            </Button>
+                        )
+                    }
+                >
+                    Editing saved scoresheet #{draft.editOf}
+                    {draft.teamMatchId ? ` (team match #${draft.teamMatchId})` : ''}. Nothing on the site changes until
+                    you press Save. The change is kept on this device until then.
                 </Alert>
             )}
 
@@ -203,8 +248,22 @@ const ScoringWorkspace = ({
                 </>
             )}
 
+            {onSetDetails && (
+                <DualDetailsDialog
+                    open={detailsOpen}
+                    draft={draft}
+                    schools={schools}
+                    onClose={() => setDetailsOpen(false)}
+                    onSave={(details) => {
+                        onSetDetails(details);
+                        setDetailsOpen(false);
+                    }}
+                />
+            )}
+
             <SubmitDialog
                 open={submitOpen}
+                editing={editing}
                 draft={draft}
                 dual={dual}
                 onClose={() => setSubmitOpen(false)}

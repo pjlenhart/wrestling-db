@@ -6,7 +6,16 @@
  * silently loses a card at 190 has no way to reconstruct it.
  */
 
-import { DIVISION_BOYS, LEVEL_VARSITY, boutOrder, createBout, divisionOf, levelOf } from '../scoring/liveBout';
+import {
+    DIVISION_BOYS,
+    LEVEL_VARSITY,
+    boutOrder,
+    createBout,
+    deriveLiveDual,
+    divisionOf,
+    levelOf,
+} from '../scoring/liveBout';
+import { untagged } from '../../common/dualName';
 import { MODE_LIVE, MODE_QUICK, createTournamentBout } from '../scoring/tournamentBout';
 
 const STORAGE_KEY = 'wrestlingdb.liveScoresheets.v1';
@@ -191,6 +200,78 @@ export function nextTournamentBout(sheet) {
         wrestler: bout.wrestler || '',
         mode: bout.mode === MODE_QUICK ? MODE_QUICK : MODE_LIVE,
     };
+}
+
+/**
+ * Correcting a stored sheet.
+ *
+ * An edit is a draft like any other -- scored on this device, saved on every
+ * change, survives a closed tab -- that remembers which stored sheet it came
+ * from (`editOf`), so saving it rewrites that sheet instead of adding a new
+ * one. Each stored sheet has one edit draft at most, so Edit on a sheet
+ * already being edited picks the edit back up.
+ */
+export const editDraftId = (scoresheetId) => `edit_${scoresheetId}`;
+
+export const isEditDraft = (draft) => Boolean(draft && draft.editOf);
+
+/**
+ * An edit of a stored dual, from `dualSheetFromServer`.
+ *
+ * The opponent goes back to the bare school name -- the server tags it again
+ * from the division and level -- and a tiebreaker the dual was recorded with
+ * is carried over: it shows as a stored score one point off the tie.
+ */
+export function createDualEditDraft(sheet) {
+    const now = new Date().toISOString();
+    let tiebreakWinner = null;
+    try {
+        const dual = deriveLiveDual(sheet);
+        const stored = [sheet.storedOurScore, sheet.storedOpponentScore];
+        if (dual.ourScore === dual.opponentScore && stored[0] !== null && stored[0] !== stored[1]) {
+            tiebreakWinner = stored[0] > stored[1] ? 'ours' : 'theirs';
+        }
+    } catch (err) {
+        // A sheet that will not derive can still be edited; that is the point.
+    }
+
+    const { report, storedOurScore, storedOpponentScore, ...rest } = sheet;
+    return {
+        ...rest,
+        id: editDraftId(sheet.id),
+        kind: KIND_DUAL,
+        version: SCHEMA_VERSION,
+        createdAt: now,
+        updatedAt: now,
+        opponentSchool: untagged(sheet.opponentSchool),
+        status: STATUS_IN_PROGRESS,
+        editOf: Number(sheet.id),
+        editStatus: sheet.status,
+        tiebreakWinner,
+    };
+}
+
+/** An edit of a stored tournament bout, from `tournamentSheetFromServer`. */
+export function createTournamentEditDraft(sheet) {
+    const now = new Date().toISOString();
+    const { report, ...rest } = sheet;
+    return {
+        ...rest,
+        id: editDraftId(sheet.id),
+        kind: KIND_TOURNAMENT,
+        version: SCHEMA_VERSION,
+        createdAt: now,
+        updatedAt: now,
+        status: STATUS_IN_PROGRESS,
+        editOf: Number(sheet.id),
+        editStatus: sheet.status,
+    };
+}
+
+/** The edit draft for a stored sheet: the one already started, or a new one. */
+export function openEditDraft(sheet, create) {
+    const existing = getDraft(editDraftId(sheet.id));
+    return existing || saveDraft(create(sheet));
 }
 
 /**
