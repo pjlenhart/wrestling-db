@@ -3,8 +3,12 @@ import {
     buildBouts,
     compareSeasons,
     firstPeriodFalls,
+    fallsMatter,
     firstScore,
+    focusAreas,
     leads,
+    periodsWon,
+    pointShare,
     periodStarts,
     previousSeason,
     priorWrestlers,
@@ -184,10 +188,102 @@ describe('the scoring-order numbers', () => {
 });
 
 describe('weight bands', () => {
-    it('names bands by ladder weights and leaves forfeits out', () => {
+    it('groups light, middle and heavy and leaves forfeits out', () => {
         const bands = weightBands(build().filter((b) => b.team === 'varsity'), TEAMS.varsity.bands);
-        expect(bands.map((b) => b.label)).toEqual(['138 and under', '144 to 165', '175 and up']);
+        expect(bands.map((b) => b.label)).toEqual(['Lightweights', 'Middleweights', 'Heavyweights']);
         expect(bands[1]).toMatchObject({ w: 2, l: 1 });
+    });
+});
+
+describe('weight groups', () => {
+    const at = (weight, result = 'Win') => ({ weight, result, wrestled: true, pointsFor: 4, pointsAgainst: 2, wrestlerId: weight });
+    it('puts a bout in the first group whose top weight it is at or under', () => {
+        const bands = weightBands([at(132), at(134), at(165), at(175, 'Loss'), at(285)], TEAMS.varsity.bands);
+        expect(bands.map((b) => [b.id, b.w, b.l])).toEqual([
+            ['light', 1, 0],
+            ['middle', 2, 0],
+            ['heavy', 1, 1],
+        ]);
+        expect(bands[0].points).toEqual({ us: 4, them: 2, share: 4 / 6 });
+    });
+
+    it('uses the girls ladder for the girls', () => {
+        const bands = weightBands([at(120), at(125), at(145), at(155)], TEAMS.girls.bands);
+        expect(bands.map((b) => b.w)).toEqual([1, 2, 1]);
+        expect(bands.map((b) => b.range)).toEqual(['100–120', '125–145', '155–235']);
+    });
+});
+
+describe('periods and point share', () => {
+    it('gives the period a fall ends in to the winner and counts the rest by points', () => {
+        const p = periodsWon(build().filter((b) => b.team === 'varsity'));
+        // Al's pin wins his 1st, Bo's pin loses his; Al's decision went
+        // lost (T3 to E1), won (T3 to E1), won (N2).
+        expect(p).toMatchObject({ won: 3, lost: 2, tied: 0 });
+        expect(p.more).toEqual({ w: 2, l: 0 });
+        expect(p.fewer).toEqual({ w: 0, l: 1 });
+        expect(p.first.lost).toEqual({ w: 1, l: 1 });
+    });
+
+    it('shares the match points of wrestled bouts', () => {
+        // Only the tournament bout carries a score (6-5); the forfeit is left out.
+        expect(pointShare(build().filter((b) => b.team === 'varsity'))).toEqual({ us: 6, them: 5, share: 6 / 11 });
+        expect(pointShare([]).share).toBeNull();
+    });
+});
+
+describe('strengths and areas to work on', () => {
+    const team = (over = {}) => ({
+        scoring: {
+            takedowns: { us: 30, them: 10 },
+            moreTakedowns: { w: 12, l: 1 },
+            fewerTakedowns: { w: 1, l: 4 },
+            pins: { us: [2, 1, 0] },
+        },
+        afterTakedown: {
+            theirs: { n: 10, pin: 1, nearFall: 1, out: 6, nothing: 2, other: 0 },
+            ours: { n: 30, pin: 3, nearFall: 6, out: 12, nothing: 9, other: 0 },
+        },
+        periodPoints: [
+            { period: 1, us: 20, them: 20 },
+            { period: 2, us: 10, them: 10 },
+            { period: 3, us: 10, them: 10 },
+        ],
+        falls: { total: 1, bouts: 20 },
+        periods: { first: { won: { w: 5, l: 1 }, tied: { w: 0, l: 0 }, lost: { w: 1, l: 5 } } },
+        methods: [],
+        onePoint: [],
+        leads: { led: 10, ledAndLost: 1, ledAndLostBy: [], cameBack: 1 },
+        wrestled: { w: 12, l: 8 },
+        ...over,
+    });
+
+    it('names what clears the bar and what falls short, with the riding caveat', () => {
+        const f = focusAreas(team());
+        expect(f.working.map((x) => x.id)).toEqual(['feet', 'bottom']);
+        expect(f.working[0].text).toContain('75% of the takedowns (30–10)');
+        expect(f.work.map((x) => x.id)).toEqual(['ride']);
+        expect(f.work[0].text).toContain('cut on purpose');
+    });
+
+    it('mentions 1st-period falls only when they are a real pattern', () => {
+        const slow = { periodPoints: [{ us: 10, them: 30 }, { us: 10, them: 10 }, { us: 10, them: 10 }] };
+        const few = focusAreas(team(slow)).work.find((x) => x.id === 'first');
+        expect(few.text).not.toContain('pinned in the 1st');
+        const many = focusAreas(team({ ...slow, falls: { total: 8, bouts: 20 } })).work.find((x) => x.id === 'first');
+        expect(many.text).toContain('8 of 20 bouts (40%) end with us pinned in the 1st');
+        expect(fallsMatter({ falls: { total: 3, bouts: 20 } })).toBe(false);
+        expect(fallsMatter({ falls: { total: 4, bouts: 20 } })).toBe(true);
+    });
+
+    it('says nothing on a small sample', () => {
+        const thin = team({
+            scoring: { ...team().scoring, takedowns: { us: 4, them: 1 } },
+            afterTakedown: { theirs: { n: 3, pin: 0, out: 3 }, ours: { n: 4, pin: 0, nearFall: 0, out: 3 } },
+        });
+        const f = focusAreas(thin);
+        expect(f.working).toEqual([]);
+        expect(f.work).toEqual([]);
     });
 });
 

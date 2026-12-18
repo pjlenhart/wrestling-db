@@ -34,7 +34,7 @@ export const Point = ({ lead, children }) => (
     </li>
 );
 
-export const Points = ({ children }) => <ul className="ins-points">{children}</ul>;
+export const Points = ({ children, className = '' }) => <ul className={`ins-points ${className}`}>{children}</ul>;
 
 /** A caveat, set apart from the findings. */
 export const Note = ({ children }) => (
@@ -154,3 +154,50 @@ export const ShareBar = ({ parts, total }) => (
     </div>
 );
 
+
+/**
+ * Our share of the match points, one bar per team: maroon is our points,
+ * gray the opponents', with a line at even. `rows` are { label, us, them,
+ * share, detail }; detail is a line of smaller text under the bar.
+ */
+export const PointShareChart = ({ rows }) => (
+    <figure className="ins-ps">
+        <div className="ins-legend" aria-hidden="true">
+            <span className="ins-legend-item">
+                <span className="ins-swatch is-us" /> Our points
+            </span>
+            <span className="ins-legend-item">
+                <span className="ins-swatch is-them-soft" /> Opponents' points
+            </span>
+            <span className="ins-legend-item">
+                <span className="ins-legend-tick" /> Even
+            </span>
+        </div>
+        <div className="ins-ps-plot">
+            {rows.map((r) => (
+                <div className="ins-ps-row" key={r.label}>
+                    <div className="ins-fs-team">{r.label}</div>
+                    <div className="ins-ps-main">
+                        <div className="ins-ps-bar-row">
+                            <div
+                                className="ins-ps-track"
+                                title={`${r.label}: ${r.us} points to ${r.them} (${pct(r.share)} ours)`}
+                            >
+                                {r.us > 0 && <span className="ins-ps-part is-us" style={{ flexGrow: r.us }} />}
+                                {r.them > 0 && <span className="ins-ps-part is-them" style={{ flexGrow: r.them }} />}
+                                <span className="ins-ps-mid" aria-hidden="true" />
+                            </div>
+                            <span className="ins-fs-value">
+                                {pct(r.share)} <span className="ins-fs-rec">({r.us}–{r.them})</span>
+                            </span>
+                        </div>
+                        {r.detail && <div className="ins-ps-detail">{r.detail}</div>}
+                    </div>
+                </div>
+            ))}
+        </div>
+        <figcaption className="ins-sr">
+            {rows.map((r) => `${r.label}: ${pct(r.share)} of the points, ${r.us} to ${r.them}.`).join(' ')}
+        </figcaption>
+    </figure>
+);

@@ -58,9 +58,9 @@ const LastSeasonPanel = ({ data }) => {
                                 },
                                 { label: 'Got pinned', last: ofN(last.pinned, last.bouts), now: ofN(now.pinned, now.bouts) },
                                 {
-                                    label: 'Pinned in the 1st',
-                                    last: ofN(last.pinnedFirst, last.bouts),
-                                    now: ofN(now.pinnedFirst, now.bouts),
+                                    label: 'Point share',
+                                    last: last.bouts ? pct(last.pointShare) : '–',
+                                    now: now.bouts ? pct(now.pointShare) : '–',
                                 },
                                 { label: 'Wrestlers', last: last.wrestlers || '–', now: now.wrestlers || '–' },
                             ]}

@@ -58,6 +58,24 @@ const HowCounted = ({ data }) => (
                 Who scored first, points by period, leads and what follows a takedown come from the scoresheet's
                 scoring order. Penalty points don't count as the first score.
             </li>
+            <li>
+                Point share is our part of all the match points scored in wrestled bouts, from each bout's
+                final score. A fall ends the scoring, so an early pin leaves few points either way.
+            </li>
+            <li>
+                A period goes to whoever outscored the other in it. The period a bout ends in early (fall, tech fall,
+                default, DQ) goes to the bout's winner, and a scoreless or even period is a tie. Overtime isn't
+                counted.
+            </li>
+            <li>
+                Weight groups: lightweights are boys 106–132 and girls 100–120, middleweights boys 138–165 and girls
+                125–145, heavyweights boys 175 and up and girls 155 and up.
+            </li>
+            <li>
+                Strengths and areas to work on come from fixed checks on each team's numbers, with a minimum
+                number of bouts or takedowns behind each one. 1st-period falls are shown for a team only when at
+                least one wrestled bout in five ends that way.
+            </li>
             <li>Fall times aren't recorded, so nothing here says how quickly a fall came.</li>
         </ul>
     </details>

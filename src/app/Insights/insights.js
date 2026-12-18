@@ -20,23 +20,30 @@
  */
 import { boardClassifier } from '../Home/leaderboards';
 import { tagOf, untagged } from '../common/dualName';
+import { pct, rec } from './format';
 
 /** The team match every tournament and postseason bout hangs off. */
 const PLACEHOLDER_TEAM_MATCH = 24;
 
 export const TEAM_IDS = ['varsity', 'girls', 'jv'];
 
-/** Weight bands, named by real ladder weights ("175 and up", never "166 and up"). */
+/**
+ * Weight groups. A bout goes in the first group whose top weight it's at or
+ * under, so a tournament's odd weight still lands somewhere. `range` is the
+ * ladder weights the group covers, for the legend.
+ */
 const BOYS_BANDS = [
-    { label: '138 and under', lo: 0, hi: 138 },
-    { label: '144 to 165', lo: 144, hi: 165 },
-    { label: '175 and up', lo: 175, hi: Infinity },
+    { id: 'light', label: 'Lightweights', range: '106–132', hi: 132 },
+    { id: 'middle', label: 'Middleweights', range: '138–165', hi: 165 },
+    { id: 'heavy', label: 'Heavyweights', range: '175–285', hi: Infinity },
 ];
 const GIRLS_BANDS = [
-    { label: '120 and under', lo: 0, hi: 120 },
-    { label: '125 to 145', lo: 125, hi: 145 },
-    { label: '155 and up', lo: 155, hi: Infinity },
+    { id: 'light', label: 'Lightweights', range: '100–120', hi: 120 },
+    { id: 'middle', label: 'Middleweights', range: '125–145', hi: 145 },
+    { id: 'heavy', label: 'Heavyweights', range: '155–235', hi: Infinity },
 ];
+
+export const WEIGHT_GROUPS = { boys: BOYS_BANDS, girls: GIRLS_BANDS };
 
 export const TEAMS = {
     varsity: { id: 'varsity', label: 'Varsity Boys', short: 'Varsity', minBouts: 3, bands: BOYS_BANDS },
@@ -371,6 +378,52 @@ export function afterTakedown(bouts) {
     return { ours: tally('ours'), theirs: tally('theirs') };
 }
 
+/** Results that end a bout before the 3rd period is over. */
+const ENDS_EARLY = new Set(['Pin', 'Tech Fall', 'Default', 'DQ']);
+
+/**
+ * Regulation periods won, lost and tied, and how bouts went by who won more
+ * of them. A period goes to whoever outscored the other in it; the period a
+ * bout ends in early (fall, tech fall, default, DQ) goes to the bout's winner,
+ * and a period with no score, or an even one, is tied. Overtime isn't counted.
+ * Returns { won, lost, tied, more, even, fewer, first: { won, tied, lost } },
+ * the last ones records.
+ */
+export function periodsWon(bouts) {
+    let won = 0;
+    let lost = 0;
+    let tied = 0;
+    const by = { more: [], even: [], fewer: [] };
+    const first = { won: [], tied: [], lost: [] };
+    withEvents(bouts).forEach((b) => {
+        const last = ENDS_EARLY.has(b.method) && b.period ? b.period : 3;
+        let w = 0;
+        let l = 0;
+        for (let p = 1; p <= last; p += 1) {
+            let net = b.events
+                .filter((e) => e.period === p)
+                .reduce((sum, e) => sum + pointsOf(e) * (e.side === 'ours' ? 1 : -1), 0);
+            if (p === last && ENDS_EARLY.has(b.method)) net = b.result === 'Win' ? 1 : -1;
+            if (net > 0) w += 1;
+            else if (net < 0) l += 1;
+            else tied += 1;
+            if (p === 1) first[net > 0 ? 'won' : net < 0 ? 'lost' : 'tied'].push(b);
+        }
+        won += w;
+        lost += l;
+        by[w > l ? 'more' : w < l ? 'fewer' : 'even'].push(b);
+    });
+    return {
+        won,
+        lost,
+        tied,
+        more: record(by.more),
+        even: record(by.even),
+        fewer: record(by.fewer),
+        first: { won: record(first.won), tied: record(first.tied), lost: record(first.lost) },
+    };
+}
+
 /**
  * Leads and deficits: bouts we led at some point and lost, bouts we trailed
  * and won, and how bouts that reached the 2nd period went by the score after
@@ -378,6 +431,7 @@ export function afterTakedown(bouts) {
  */
 export function leads(bouts) {
     const ledAndLost = [];
+    const ledAny = [];
     const cameBack = [];
     const afterFirst = { ahead: [], tied: [], behind: [] };
     withEvents(bouts).forEach((b) => {
@@ -393,6 +447,7 @@ export function leads(bouts) {
             led = led || us > them;
             trailed = trailed || them > us;
         });
+        if (led) ledAny.push(b);
         if (led && b.result === 'Loss') ledAndLost.push(b);
         if (trailed && b.result === 'Win') cameBack.push(b);
         if (endOfFirst !== null) {
@@ -404,6 +459,7 @@ export function leads(bouts) {
         ledAndLost: ledAndLost.length,
         ledAndLostBy: [...lostBy.entries()].map(([method, list]) => ({ method, n: list.length })),
         ledAndLostBouts: ledAndLost,
+        led: ledAny.length,
         cameBack: cameBack.length,
         afterFirst: {
             ahead: record(afterFirst.ahead),
@@ -413,16 +469,32 @@ export function leads(bouts) {
     };
 }
 
-/** Wrestled record by weight band. */
+/** Our share of the match points scored in a list of bouts: { us, them, share }. */
+export function pointShare(bouts) {
+    const list = wrestled(bouts);
+    const us = list.reduce((s, b) => s + b.pointsFor, 0);
+    const them = list.reduce((s, b) => s + b.pointsAgainst, 0);
+    return { us, them, share: us + them ? us / (us + them) : null };
+}
+
+/** The weight group a bout belongs in. */
+const bandOf = (bands, weight) => bands.find((band) => weight <= band.hi) || bands[bands.length - 1];
+
+/** Wrestled record, wrestlers, pins and point share by weight group. */
 export function weightBands(bouts, bands) {
     const list = wrestled(bouts);
-    return bands.map((band) => ({
-        label: band.label,
-        ...record(list.filter((b) => b.weight >= band.lo && b.weight <= band.hi)),
-        wrestlers: new Set(
-            list.filter((b) => b.weight >= band.lo && b.weight <= band.hi).map((b) => b.wrestlerId),
-        ).size,
-    }));
+    return bands.map((band) => {
+        const rows = list.filter((b) => bandOf(bands, b.weight) === band);
+        return {
+            id: band.id,
+            label: band.label,
+            range: band.range,
+            ...record(rows),
+            wrestlers: new Set(rows.map((b) => b.wrestlerId)).size,
+            pins: rows.filter((b) => b.result === 'Win' && b.method === 'Pin').length,
+            points: pointShare(rows),
+        };
+    });
 }
 
 /**
@@ -457,7 +529,8 @@ export function priorWrestlers(regularSeason = [], individual = [], season) {
 
 /**
  * One line per wrestler with at least `min` wrestled bouts, best record
- * first: weights, record, pins, takedowns for and against, pinned in the 1st.
+ * first: weights, record, pins, takedowns for and against, pinned in the 1st,
+ * point share.
  */
 export function wrestlerLines(bouts, min) {
     const byWrestler = groupBy(wrestled(bouts), (b) => b.wrestlerId ?? b.name);
@@ -474,12 +547,13 @@ export function wrestlerLines(bouts, min) {
                 tdFor: list.reduce((s, b) => s + stat(b, 'takedowns_for'), 0),
                 tdAgainst: list.reduce((s, b) => s + stat(b, 'takedowns_against'), 0),
                 pinnedFirst: list.filter(isPinnedFirst).length,
+                points: pointShare(list),
             };
         })
         .sort((a, b) => b.w - a.w || a.l - b.l || a.name.localeCompare(b.name));
 }
 
-/** Each meet's wrestled record, 1st-period falls and takedowns, oldest first. */
+/** Each meet's wrestled record, 1st-period falls, takedowns and point share, oldest first. */
 export function meetLines(bouts) {
     return meets(wrestled(bouts)).map((m) => ({
         ...m,
@@ -487,7 +561,204 @@ export function meetLines(bouts) {
         pinnedFirst: m.bouts.filter(isPinnedFirst).length,
         tdFor: m.bouts.reduce((s, b) => s + stat(b, 'takedowns_for'), 0),
         tdAgainst: m.bouts.reduce((s, b) => s + stat(b, 'takedowns_against'), 0),
+        points: pointShare(m.bouts),
     }));
+}
+
+// ---------------------------------------------------------------------------
+// What's working and what to work on
+// ---------------------------------------------------------------------------
+
+const share = (a, b) => (a + b ? a / (a + b) : null);
+
+/**
+ * Whether 1st-period falls are a real pattern for a team: at least one
+ * wrestled bout in five ends with us pinned in the 1st. Below that the page
+ * leaves the measure out rather than dwell on it.
+ */
+export const fallsMatter = (t) => t.falls.bouts > 0 && t.falls.total / t.falls.bouts >= 0.2;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * A team's strengths and the areas to work on, picked by a fixed set of
+ * checks on its numbers. Each check that clears its bar adds an item
+ * { id, lead, text, score }; score says how far past the bar it is, on
+ * roughly one scale (a share's distance from even, doubled), so the strongest
+ * show first. Checks need a minimum sample, and anything about
+ * escapes we give up on top says some are cut on purpose. Returns
+ * { working, work }, at most `limit` each.
+ */
+export function focusAreas(t, limit = 3) {
+    const working = [];
+    const work = [];
+    const s = t.scoring;
+
+    // On our feet: share of the takedowns.
+    const td = s.takedowns;
+    const tdShare = share(td.us, td.them);
+    if (td.us + td.them >= 10) {
+        if (tdShare >= 0.55) {
+            working.push({
+                id: 'feet',
+                lead: 'On our feet',
+                text: `We get ${pct(tdShare)} of the takedowns (${td.us}–${td.them}) and are ${rec(s.moreTakedowns)} when we get more than the opponent.`,
+                score: (tdShare - 0.5) * 2,
+            });
+        } else if (tdShare < 0.45) {
+            work.push({
+                id: 'feet',
+                lead: 'On our feet',
+                text: `Opponents get ${pct(1 - tdShare)} of the takedowns (${td.them} to our ${td.us}), and we're ${rec(s.fewerTakedowns)} when they get more.`,
+                score: (0.5 - tdShare) * 2,
+            });
+        }
+    }
+
+    // Bottom: what comes next after the opponent's takedown.
+    const theirs = t.afterTakedown.theirs;
+    if (theirs.n >= 10) {
+        const out = theirs.out / theirs.n;
+        const pinned = theirs.pin / theirs.n;
+        if (out >= 0.5) {
+            working.push({
+                id: 'bottom',
+                lead: 'Getting off bottom',
+                text: `After an opponent's takedown we're the next to score, by escape or reversal, ${pct(out)} of the time.`,
+                score: out - 0.4,
+            });
+        } else if (out < 0.4) {
+            work.push({
+                id: 'bottom',
+                lead: 'Getting off bottom',
+                text: `After an opponent's takedown we get out first only ${pct(out)} of the time (${theirs.out} of ${theirs.n}), and ${pct(pinned)} of them end with us pinned before we score.`,
+                score: 0.4 - out + pinned / 2,
+            });
+        }
+    }
+
+    // Top: what comes next after our takedown.
+    const ours = t.afterTakedown.ours;
+    if (ours.n >= 10) {
+        const turn = (ours.pin + ours.nearFall) / ours.n;
+        const out = ours.out / ours.n;
+        if (turn >= 0.45) {
+            working.push({
+                id: 'top',
+                lead: 'On top',
+                text: `${pct(turn)} of our takedowns go straight to near fall or a pin (${plural(ours.pin, 'pin')} off ${ours.n} takedowns).`,
+                score: (turn - 0.35) * 2,
+            });
+        }
+        if (out >= 0.35) {
+            work.push({
+                id: 'ride',
+                lead: 'Riding',
+                text: `Opponents get out first after ${pct(out)} of our takedowns (${ours.out} of ${ours.n}). Some of those are cut on purpose, and a scoresheet can't tell them apart.`,
+                score: (out - 0.3) * 2,
+            });
+        }
+    }
+
+    // The 1st period, and the periods after it.
+    const [p1, p2, p3] = t.periodPoints;
+    const firstShare = share(p1.us, p1.them);
+    const fallRate = t.falls.bouts ? t.falls.total / t.falls.bouts : 0;
+    if (p1.us + p1.them >= 30) {
+        if (firstShare >= 0.58) {
+            working.push({
+                id: 'first',
+                lead: 'Fast starts',
+                text: `We outscore opponents ${p1.us}–${p1.them} in the 1st period and are ${rec(t.periods.first.won)} after winning it.`,
+                score: (firstShare - 0.5) * 2,
+            });
+        } else if (firstShare < 0.45) {
+            const falls =
+                fallsMatter(t)
+                    ? ` ${t.falls.total} of ${t.falls.bouts} bouts (${pct(fallRate)}) end with us pinned in the 1st.`
+                    : '';
+            work.push({
+                id: 'first',
+                lead: 'The 1st period',
+                text: `We're outscored ${p1.us}–${p1.them} in the 1st and are ${rec(t.periods.first.lost)} when we lose it.${falls}`,
+                score: (0.5 - firstShare) * 2 + fallRate / 2,
+            });
+        }
+    }
+    const later = { us: p2.us + p3.us, them: p2.them + p3.them };
+    const laterShare = share(later.us, later.them);
+    if (later.us + later.them >= 30) {
+        if (laterShare >= 0.55) {
+            working.push({
+                id: 'later',
+                lead: '2nd and 3rd periods',
+                text: `We outscore opponents ${later.us}–${later.them} once a bout gets past the 1st.`,
+                score: (laterShare - 0.5) * 2,
+            });
+        } else if (laterShare < 0.45) {
+            work.push({
+                id: 'later',
+                lead: '2nd and 3rd periods',
+                text: `Opponents outscore us ${later.them}–${later.us} once a bout gets past the 1st.`,
+                score: (0.5 - laterShare) * 2,
+            });
+        }
+    }
+
+    // Close bouts: minor decisions.
+    const minors = t.methods.find((m) => m.method === 'Minor Decision');
+    if (minors && minors.w + minors.l >= 4) {
+        const rate = minors.w / (minors.w + minors.l);
+        const byOne = t.onePoint.filter((b) => b.result === 'Loss').length;
+        if (rate < 0.5) {
+            work.push({
+                id: 'close',
+                lead: 'Close bouts',
+                text: `${minors.w}–${minors.l} in minor decisions${byOne ? `, with ${byOne} lost by a single point` : ''}.`,
+                score: (0.5 - rate) * 2 + 0.1,
+            });
+        } else if (rate >= 0.65) {
+            working.push({
+                id: 'close',
+                lead: 'Close bouts',
+                text: `${minors.w}–${minors.l} in minor decisions.`,
+                score: (rate - 0.5) * 2,
+            });
+        }
+    }
+
+    // Holding a lead, and coming back.
+    const { led, ledAndLost, cameBack } = t.leads;
+    if (led >= 8 && ledAndLost >= 4 && ledAndLost / led >= 0.2) {
+        const pins = (t.leads.ledAndLostBy.find((m) => m.method === 'Pin') || { n: 0 }).n;
+        work.push({
+            id: 'leads',
+            lead: 'Holding a lead',
+            text: `We led at some point in ${led} bouts and lost ${ledAndLost} of them${pins ? `, ${pins === ledAndLost ? 'all' : pins} by pin` : ''}.`,
+            score: ledAndLost / led,
+        });
+    }
+    if (t.wrestled.w >= 8 && cameBack / t.wrestled.w >= 0.2) {
+        working.push({
+            id: 'comeback',
+            lead: 'Coming back',
+            text: `${cameBack} of our ${t.wrestled.w} wins came after trailing.`,
+            score: cameBack / t.wrestled.w - 0.1,
+        });
+    }
+
+    // Finishing.
+    const pins = s.pins.us.reduce((a, b) => a + b, 0);
+    if (t.wrestled.w >= 5 && pins / t.wrestled.w >= 0.6) {
+        working.push({
+            id: 'pins',
+            lead: 'Finishing',
+            text: `${pins} of our ${t.wrestled.w} wins are pins.`,
+            score: pins / t.wrestled.w - 0.55,
+        });
+    }
+
+    const top = (list) => list.sort((a, b) => b.score - a.score).slice(0, limit);
+    return { working: top(working), work: top(work) };
 }
 
 /** Everything the page shows for one team. */
@@ -495,7 +766,7 @@ export function teamInsights({ bouts, teamMatches, season, team, priorIds }) {
     const mine = bouts.filter((b) => b.team === team);
     const duals = teamDuals(teamMatches, season, team);
     const lastDate = mine.reduce((max, b) => (b.date > max ? b.date : max), '');
-    return {
+    const out = {
         team: TEAMS[team],
         bouts: mine,
         dualRecord: {
@@ -515,11 +786,15 @@ export function teamInsights({ bouts, teamMatches, season, team, priorIds }) {
         periodPoints: periodPoints(mine),
         afterTakedown: afterTakedown(mine),
         leads: leads(mine),
+        periods: periodsWon(mine),
+        points: pointShare(mine),
         bands: weightBands(mine, TEAMS[team].bands),
         experience: experience(mine, priorIds),
         wrestlers: wrestlerLines(mine, TEAMS[team].minBouts),
         meets: meetLines(mine),
     };
+    out.focus = focusAreas(out);
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -568,6 +843,7 @@ export function comparisonLine(bouts) {
         weGetOutPerTheirTd: ratio(out.us, td.them),
         theyGetOutPerOurTd: ratio(out.them, td.us),
         pinnedFirstOfBreakdowns: n ? broken.filter(isPinnedFirst).length / n : null,
+        pointShare: pointShare(list).share,
     };
 }
 
@@ -653,6 +929,7 @@ export function seasonInsights({ regularSeason = [], individual = [], teamMatche
         first: bouts.length ? bouts[0].date : '',
         teams,
         overall: firstScore(bouts),
+        overallPeriods: periodsWon(bouts),
         dualCount: new Set(bouts.filter((b) => b.src === 'dual').map((b) => b.teamMatchId)).size,
         tournamentBouts: bouts.filter((b) => b.src === 'tournament').length,
         comparison: compareSeasons({ regularSeason, individual, teamMatches, season, sheets, thisBouts: bouts }),
