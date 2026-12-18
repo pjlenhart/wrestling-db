@@ -19,6 +19,9 @@ import '../styles/liveScoresheet.css';
  * A tournament sheet is one bout with no team score, so it shows the bout's
  * own result instead: `describeResult` turns a result into the big line and the
  * caption under it. Left out, the column shows team points, as a dual does.
+ *
+ * A team point deduction is noted under the result of the bout it was marked
+ * at, the way the official book shows it in the running score.
  */
 
 const OT_COLUMNS = ['SV', 'TB1', 'TB2', 'UTB'];
@@ -38,7 +41,19 @@ const teamPointsOf = (result) => {
 
 const noop = () => {};
 
-const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout = noop, describeResult = teamPointsOf }) => (
+const deductionNote = (deduction, opponentTeam) =>
+    `${deduction.side === SIDE_OURS ? 'Towson' : opponentTeam} −${deduction.points} team pt${
+        deduction.points === 1 ? '' : 's'
+    }`;
+
+const BoutGrid = ({
+    bouts,
+    activeWeight,
+    resultsByWeight,
+    onSelectBout = noop,
+    describeResult = teamPointsOf,
+    opponentTeam = 'Opponent',
+}) => (
     <Box className="ls-grid-wrap">
         <Table size="small" className="ls-grid" stickyHeader>
             <TableHead>
@@ -120,6 +135,16 @@ const BoutGrid = ({ bouts, activeWeight, resultsByWeight, onSelectBout = noop, d
                                             {bout.status}
                                         </Typography>
                                     )}
+                                    {(bout.deductions || []).map((deduction, i) => (
+                                        <Typography
+                                            key={deduction.id || i}
+                                            variant="caption"
+                                            display="block"
+                                            className="ls-grid-deduction"
+                                        >
+                                            {deductionNote(deduction, opponentTeam)}
+                                        </Typography>
+                                    ))}
                                 </TableCell>
                             </TableRow>
                             <TableRow className={`${rowClass} ls-grid-row-second`} onClick={() => onSelectBout(bout.weight)} hover>

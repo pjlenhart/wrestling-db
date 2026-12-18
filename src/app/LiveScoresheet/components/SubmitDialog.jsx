@@ -24,9 +24,13 @@ import '../styles/liveScoresheet.css';
  * which is why the official score is asked for here instead. It comes off the
  * scorer's book, and a disagreement means something in the card is wrong.
  *
- * A dual that ties on bouts is settled by tiebreaking criteria, and the team
- * that wins them gets one team point (30-30 lost on criteria is 30-31). No
- * bout carries that point, so the scorer says who won it here.
+ * A dual that ties is settled by tiebreaking criteria, and the team that wins
+ * them gets one team point (30-30 lost on criteria is 30-31). No bout carries
+ * that point, so the scorer says who won it here.
+ *
+ * Team point deductions are marked on the bout they happened at, and `dual`
+ * already has them taken off. They are listed here so the total can be checked
+ * against the book, and a tie means a tie after them.
  */
 const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
     const [ourScore, setOurScore] = useState('');
@@ -37,9 +41,18 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
     const undecided = (draft.bouts || []).filter((bout) => !isDecided(bout));
     const opponent = draft.opponentSchool || 'Opponent';
 
+    const deductions = dual.deductions || [];
+    const boutsOurs = dual.boutsOurScore ?? dual.ourScore;
+    const boutsTheirs = dual.boutsOpponentScore ?? dual.opponentScore;
+
     const tied = (draft.bouts || []).some(isDecided) && dual.ourScore === dual.opponentScore;
     const finalOurs = dual.ourScore + (tied && tiebreakWinner === 'ours' ? 1 : 0);
     const finalTheirs = dual.opponentScore + (tied && tiebreakWinner === 'theirs' ? 1 : 0);
+    const tiebroken = tied && Boolean(tiebreakWinner);
+
+    const finalLabel = [deductions.length ? 'after deductions' : null, tiebroken ? 'with the tiebreaker' : null]
+        .filter(Boolean)
+        .join(' and ');
 
     const entered = ourScore !== '' && opponentScore !== '';
     const mismatch = entered && (Number(ourScore) !== finalOurs || Number(opponentScore) !== finalTheirs);
@@ -63,13 +76,13 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                             Bouts add up to
                         </Typography>
                         <Typography className="ls-submit-score-value">
-                            {dual.ourScore} &ndash; {dual.opponentScore}
+                            {boutsOurs} &ndash; {boutsTheirs}
                         </Typography>
                     </Box>
-                    {tied && tiebreakWinner && (
+                    {finalLabel && (
                         <Box>
                             <Typography variant="caption" color="text.secondary">
-                                Final, with the tiebreaker
+                                Final, {finalLabel}
                             </Typography>
                             <Typography className="ls-submit-score-value">
                                 {finalOurs} &ndash; {finalTheirs}
@@ -78,9 +91,26 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                     )}
                 </Box>
 
+                {deductions.length > 0 && (
+                    <Alert severity="info" sx={{ mb: 2 }}>
+                        <AlertTitle>Team point deductions</AlertTitle>
+                        {deductions.map((deduction, index) => (
+                            <div key={deduction.id || index}>
+                                {deduction.side === 'ours' ? 'Towson' : opponent} &minus;{deduction.points} at{' '}
+                                {deduction.weight}
+                                {deduction.reason ? ` (${deduction.reason})` : ''}
+                            </div>
+                        ))}
+                    </Alert>
+                )}
+
                 {tied && (
                     <Alert severity={tiebreakWinner ? 'success' : 'warning'} sx={{ mb: 2 }}>
-                        <AlertTitle>The bouts are tied. Who won the tiebreaker?</AlertTitle>
+                        <AlertTitle>
+                            {deductions.length
+                                ? 'The score is tied after deductions. Who won the tiebreaker?'
+                                : 'The bouts are tied. Who won the tiebreaker?'}
+                        </AlertTitle>
                         <Typography variant="body2" sx={{ mb: 1 }}>
                             The winner gets one team point.
                         </Typography>
@@ -165,7 +195,7 @@ const SubmitDialog = ({ open, draft, dual, onClose, onConfirm }) => {
                         }
                     >
                         The book says {ourScore}&ndash;{opponentScore}, but the bouts add up to {finalOurs}
-                        &ndash;{finalTheirs}{tied && tiebreakWinner ? ' with the tiebreaker' : ''}.
+                        &ndash;{finalTheirs}{finalLabel ? ` ${finalLabel}` : ''}.
                     </Alert>
                 )}
 

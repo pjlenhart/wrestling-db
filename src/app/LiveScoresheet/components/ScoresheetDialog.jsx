@@ -26,7 +26,7 @@ import {
     gridResult,
     gridResultsOf,
 } from '../scoring/tournamentBout';
-import { dualName } from '../../common/dualName';
+import { dualName, untagged } from '../../common/dualName';
 import '../styles/liveScoresheet.css';
 
 /** The forfeit labels a read-only bout can show; nothing here is pressed. */
@@ -122,6 +122,7 @@ const DualSheetView = ({ sheet, weight }) => {
                 activeWeight={activeWeight}
                 resultsByWeight={dual.byWeight}
                 onSelectBout={setActiveWeight}
+                opponentTeam={untagged(sheet.opponentSchool) || 'Opponent'}
             />
 
             {bout && (
@@ -132,6 +133,7 @@ const DualSheetView = ({ sheet, weight }) => {
                         rules={rulesForDate(sheet.matchDate)}
                         result={dual.byWeight[bout.weight]}
                         readOnly
+                        opponentTeam={untagged(sheet.opponentSchool) || 'Opponent'}
                         onSetWrestler={noop}
                         onSetOpponent={noop}
                     />

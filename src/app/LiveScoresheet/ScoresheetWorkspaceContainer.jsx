@@ -5,7 +5,9 @@ import { getDraft, saveDraft, deleteDraft, isTournamentDraft, DraftStoreError } 
 import { readCachedRoster, writeCachedRoster } from './storage/rosterCache';
 import { getScoresheet, submitScoresheet, isServerId, dualSheetFromServer } from './services/scoresheetApi';
 import {
+    addDeduction,
     addEvent,
+    removeDeduction,
     undoLastEvent,
     removeEvent,
     BOUT_FINAL,
@@ -273,6 +275,11 @@ const ScoresheetWorkspaceContainer = () => {
         onSetWinner: (weight, winner) => updateBout(weight, (bout) => ({ ...bout, winner })),
 
         onSetMethod: (weight, method) => updateBout(weight, (bout) => ({ ...bout, method })),
+
+        onAddDeduction: (weight, deduction) => updateBout(weight, (bout) => addDeduction(bout, deduction)),
+
+        onRemoveDeduction: (weight, deductionId) =>
+            updateBout(weight, (bout) => removeDeduction(bout, deductionId)),
 
         onSetStatus: (weight, status) => {
             updateBout(weight, (bout) => ({ ...bout, status }));

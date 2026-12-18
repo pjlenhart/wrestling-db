@@ -19,11 +19,13 @@ import CloseIcon from '@mui/icons-material/Close';
 import HistoryIcon from '@mui/icons-material/History';
 import UndoIcon from '@mui/icons-material/Undo';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import ScoringPad from './ScoringPad';
 import ScoringHelp from './ScoringHelp';
 import {
     BOUT_FINAL,
     BOUT_IN_PROGRESS,
+    MAX_DEDUCTION,
     PERIOD_ORDER,
     SIDE_BOTH,
     SIDE_OURS,
@@ -54,12 +56,103 @@ const forfeitNote = (forfeit) => {
     return 'Neither team wrestled this weight. A double forfeit is worth nothing to either side.';
 };
 
+/** 'Towson −1 (unsportsmanlike, coach)' */
+export const describeDeduction = (deduction, opponentTeam) =>
+    `${deduction.side === SIDE_OURS ? 'Towson' : opponentTeam} −${deduction.points}` +
+    (deduction.reason ? ` (${deduction.reason})` : '');
+
+/**
+ * Taking team points off a team for misconduct.
+ *
+ * Asked for in a dialog rather than a one-tap button: it is rare, it is never
+ * mid-scramble, and a stray tap that quietly cost a team a point would be far
+ * harder to notice than a missing one.
+ */
+const DeductionDialog = ({ open, weight, opponentTeam, onClose, onSave }) => {
+    const [side, setSide] = useState(SIDE_OURS);
+    const [points, setPoints] = useState('1');
+    const [reason, setReason] = useState('');
+
+    useEffect(() => {
+        if (open) {
+            setSide(SIDE_OURS);
+            setPoints('1');
+            setReason('');
+        }
+    }, [open]);
+
+    const value = Number(points);
+    const valid = Number.isInteger(value) && value >= 1 && value <= MAX_DEDUCTION;
+
+    return (
+        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth className="ls-dialog app-fields">
+            <DialogTitle>Team point deduction &mdash; {weight} lbs</DialogTitle>
+            <DialogContent dividers>
+                <Typography variant="body2" sx={{ mb: 2 }}>
+                    For misconduct the referee took team points for, such as unsportsmanlike conduct by a coach. It
+                    comes off that team&rsquo;s score and leaves this bout&rsquo;s result alone.
+                </Typography>
+                <Typography variant="caption" className="ls-field-label">
+                    Taken off
+                </Typography>
+                <ToggleButtonGroup
+                    exclusive
+                    size="small"
+                    value={side}
+                    onChange={(_e, next) => next && setSide(next)}
+                    className="ls-forfeit-group"
+                    sx={{ mb: 2 }}
+                >
+                    <ToggleButton value={SIDE_OURS}>Towson</ToggleButton>
+                    <ToggleButton value={SIDE_THEIRS}>{opponentTeam}</ToggleButton>
+                </ToggleButtonGroup>
+                <Stack spacing={2}>
+                    <TextField
+                        label="Team points"
+                        type="number"
+                        size="small"
+                        value={points}
+                        onChange={(e) => setPoints(e.target.value)}
+                        inputProps={{ min: 1, max: MAX_DEDUCTION, step: 1 }}
+                        error={!valid}
+                        helperText={valid ? undefined : `A whole number from 1 to ${MAX_DEDUCTION}`}
+                    />
+                    <TextField
+                        label="Reason (optional)"
+                        size="small"
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value)}
+                        placeholder="Unsportsmanlike conduct, coach"
+                        inputProps={{ maxLength: 100 }}
+                    />
+                </Stack>
+            </DialogContent>
+            <DialogActions>
+                <Button onClick={onClose} color="inherit">
+                    Cancel
+                </Button>
+                <Button
+                    variant="contained"
+                    className="ls-primary-button"
+                    disabled={!valid}
+                    onClick={() => onSave({ side, points: value, reason })}
+                >
+                    Deduct
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+};
+
 /**
  * One bout: names, the scoring pad, and how it ended.
  *
  * Duals and tournament sheets share this. The props after `readOnly` are what
  * a tournament changes -- which forfeits it can have, no team points, and
  * `children` in place of the pad when a quick result is being typed instead.
+ *
+ * Team point deductions are a dual's: the control only appears when
+ * `onAddDeduction` is passed, which a tournament never does.
  */
 const BoutPanel = ({
     bout,
@@ -74,6 +167,9 @@ const BoutPanel = ({
     onSetForfeit,
     onSetStatus,
     onSetWinner,
+    onAddDeduction,
+    onRemoveDeduction,
+    opponentTeam = 'Opponent',
     readOnly,
     forfeitOptions = FORFEIT_OPTIONS,
     describeForfeit = forfeitNote,
@@ -86,6 +182,7 @@ const BoutPanel = ({
 }) => {
     const [period, setPeriod] = useState('1');
     const [logOpen, setLogOpen] = useState(false);
+    const [deductionOpen, setDeductionOpen] = useState(false);
 
     // Back to the first period whenever the bout changes. Carrying the previous
     // bout's period across is silent and easy to miss -- the marks land in the
@@ -97,6 +194,8 @@ const BoutPanel = ({
 
     const score = boutScore(bout);
     const decided = isDecided(bout);
+    const deductions = bout.deductions || [];
+    const canDeduct = !readOnly && typeof onAddDeduction === 'function';
     const conceded = Boolean(bout.forfeit);
     const selectedWrestler = roster.find((w) => w.wrestler_id === bout.wrestlerId) || null;
 
@@ -417,6 +516,52 @@ const BoutPanel = ({
                     </Box>
                 )}
             </Box>
+            )}
+
+            {canDeduct ? (
+                <Box className="ls-deductions">
+                    <Typography variant="caption" className="ls-field-label">
+                        Team point deduction
+                    </Typography>
+                    {deductions.map((deduction) => (
+                        <Chip
+                            key={deduction.id}
+                            size="small"
+                            color="error"
+                            variant="outlined"
+                            label={describeDeduction(deduction, opponentTeam)}
+                            onDelete={() => onRemoveDeduction(bout.weight, deduction.id)}
+                        />
+                    ))}
+                    <Button
+                        size="small"
+                        color="inherit"
+                        startIcon={<RemoveCircleOutlineIcon />}
+                        onClick={() => setDeductionOpen(true)}
+                    >
+                        Deduct team points
+                    </Button>
+                    <DeductionDialog
+                        open={deductionOpen}
+                        weight={bout.weight}
+                        opponentTeam={opponentTeam}
+                        onClose={() => setDeductionOpen(false)}
+                        onSave={(deduction) => {
+                            onAddDeduction(bout.weight, deduction);
+                            setDeductionOpen(false);
+                        }}
+                    />
+                </Box>
+            ) : (
+                deductions.length > 0 && (
+                    <Alert severity="warning" className="ls-bout-note">
+                        {deductions.map((deduction, index) => (
+                            <div key={deduction.id || index}>
+                                Team point deduction: {describeDeduction(deduction, opponentTeam)}
+                            </div>
+                        ))}
+                    </Alert>
+                )
             )}
 
             {result && result.warnings.length > 0 && (
