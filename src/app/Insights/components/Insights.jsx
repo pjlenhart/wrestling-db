@@ -6,6 +6,7 @@ import Snackbar from '@mui/material/Snackbar';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PageHero from '../../common/Header/PageHero';
 import { clock, longDate, seasonName, shortDate } from '../format';
+import { LEADER_MIN_PERIODS } from '../insights';
 import SummaryPanel from './SummaryPanel';
 import TeamPanel from './TeamPanel';
 import WatchPanel from './WatchPanel';
@@ -75,6 +76,12 @@ const HowCounted = ({ data }) => (
                 Strengths and areas to work on come from fixed checks on each team's numbers, with a minimum
                 number of bouts or takedowns behind each one. 1st-period falls are shown for a team only when at
                 least one wrestled bout in five ends that way.
+            </li>
+            <li>
+                Kings and Queens of Defense and Offense rank each team's wrestlers with enough wrestled bouts (3, or 2
+                for JV). Periods on the mat count the period a bout ended in when it ended early, so a quick pin
+                gives an opponent little time to score; the takedowns-given-up rate needs {LEADER_MIN_PERIODS} periods.
+                Escapes aren't held against anyone. Close is the next two after the leader.
             </li>
             <li>Fall times aren't recorded, so nothing here says how quickly a fall came.</li>
         </ul>

@@ -48,8 +48,8 @@ export const Note = ({ children }) => (
  * A plain table. `columns` are { key, label, align, render }; `rows` are
  * objects. The first column stays put while the rest scroll on a phone.
  */
-export const Table = ({ columns, rows, rowKey = (r, i) => i, empty = 'Nothing yet.', caption }) => (
-    <div className="ins-table-wrap">
+export const Table = ({ columns, rows, rowKey = (r, i) => i, empty = 'Nothing yet.', caption, className = '' }) => (
+    <div className={`ins-table-wrap ${className}`}>
         <table className="ins-table">
             {caption && <caption className="ins-sr">{caption}</caption>}
             <thead>

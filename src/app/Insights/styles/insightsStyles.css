@@ -859,6 +859,45 @@
     color: var(--ins-ink-3);
 }
 
+/* ---------- Leaders (Kings / Queens of Defense and Offense) ---------- */
+.ins-leaders td {
+    white-space: normal;
+    vertical-align: top;
+}
+
+.ins-leaders td:first-child {
+    min-width: 8.5rem;
+}
+
+.ins-leader-measure,
+.ins-leader-people,
+.ins-leader-person {
+    display: flex;
+    flex-direction: column;
+}
+
+.ins-leader-people {
+    gap: 0.5rem;
+}
+
+.ins-leader-person {
+    font-weight: 600;
+}
+
+/* Keep a name on one line: 'Matthew J', not 'Matthew' over 'J'. */
+.ins-leader-person > a {
+    white-space: nowrap;
+}
+
+.ins-leader-person .ins-cell-sub,
+.ins-leader-measure .ins-cell-sub {
+    font-weight: 400;
+}
+
+.ins-leader-stories {
+    margin-top: 1.25rem;
+}
+
 /* Let a grid column shrink to the card, so a wide table scrolls in place. */
 .ins-grid-2 > *,
 .ins-grid-3 > * {

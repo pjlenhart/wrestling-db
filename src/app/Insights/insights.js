@@ -20,7 +20,7 @@
  */
 import { boardClassifier } from '../Home/leaderboards';
 import { tagOf, untagged } from '../common/dualName';
-import { pct, rec } from './format';
+import { dec2, pct, rec } from './format';
 
 /** The team match every tournament and postseason bout hangs off. */
 const PLACEHOLDER_TEAM_MATCH = 24;
@@ -45,10 +45,11 @@ const GIRLS_BANDS = [
 
 export const WEIGHT_GROUPS = { boys: BOYS_BANDS, girls: GIRLS_BANDS };
 
+/** `leaders` names the leader boards: Kings of Defense, Queens of Offense. */
 export const TEAMS = {
-    varsity: { id: 'varsity', label: 'Varsity Boys', short: 'Varsity', minBouts: 3, bands: BOYS_BANDS },
-    girls: { id: 'girls', label: 'Girls', short: 'Girls', minBouts: 3, bands: GIRLS_BANDS },
-    jv: { id: 'jv', label: 'JV Boys', short: 'JV', minBouts: 2, bands: BOYS_BANDS },
+    varsity: { id: 'varsity', label: 'Varsity Boys', short: 'Varsity', minBouts: 3, bands: BOYS_BANDS, leaders: 'Kings' },
+    girls: { id: 'girls', label: 'Girls', short: 'Girls', minBouts: 3, bands: GIRLS_BANDS, leaders: 'Queens' },
+    jv: { id: 'jv', label: 'JV Boys', short: 'JV', minBouts: 2, bands: BOYS_BANDS, leaders: 'Kings' },
 };
 
 const POINTS = { T3: 3, E1: 1, R2: 2, N2: 2, N3: 3, N4: 4, P1: 1, P2: 2 };
@@ -152,6 +153,7 @@ export function buildBouts({ regularSeason = [], individual = [], teamMatches = 
         const method = stats.method_of_result || null;
         const date = dateOf(match.match_date);
         const opponent = !isTournament && teamMatch ? untagged(teamMatch.opponent_school) : null;
+        const oppSchool = match.school_name ? untagged(match.school_name) : null;
         return {
             id: match.match_id ?? match.id,
             wrestlerId: match.wrestler_id,
@@ -170,6 +172,9 @@ export function buildBouts({ regularSeason = [], individual = [], teamMatches = 
             team: boardOf(match),
             tournament: isTournament ? stats.tournament || 'Tournament' : null,
             opponent,
+            // The wrestler on the other side and their school.
+            oppName: match.opponent_name || null,
+            oppSchool,
             teamMatchId: match.team_match_id,
             stats,
             events: sheet ? sheet.events : [],
@@ -557,6 +562,262 @@ export function meetLines(bouts) {
 }
 
 // ---------------------------------------------------------------------------
+// Leaders: who's best on defense and on offense
+// ---------------------------------------------------------------------------
+
+/** A wrestler needs this many periods on the mat to be ranked by a rate of takedowns given up. */
+export const LEADER_MIN_PERIODS = 6;
+
+const BONUS = new Set(['Pin', 'Tech Fall', 'Major Decision']);
+
+/**
+ * Periods a bout put a wrestler on the mat: the period it ended in when it
+ * ended early (the last one counted whole), otherwise all three. Overtime
+ * isn't counted.
+ */
+const periodsOnMat = (b) => (ENDS_EARLY.has(b.method) && b.period ? b.period : 3);
+
+const bouts1 = (n) => `${n} bout${n === 1 ? '' : 's'}`;
+const periods1 = (n) => `${n} period${n === 1 ? '' : 's'}`;
+const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+const count = (n) => NUMBER_WORDS[n] || String(n);
+const listNames = (names) =>
+    names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+/** An opponent as the page names them: 'J. Fufezan-Seck (Carver)'. */
+const opponentLabel = (o) => (o.school ? `${o.name} (${o.school})` : o.name);
+
+/**
+ * One line per wrestler with at least `min` wrestled bouts that have a
+ * breakdown (a bout without one has no scoring to count): periods on the
+ * mat, takedowns and near fall each way, times pinned, first takedowns, the
+ * current run of bonus wins, and the opponents who took them down.
+ */
+export function leaderLines(bouts, min) {
+    const list = wrestled(bouts).filter((b) => b.hasBreakdown);
+    const byWrestler = groupBy(list, (b) => b.wrestlerId ?? b.name);
+    return [...byWrestler.values()]
+        .filter((mine) => mine.length >= min)
+        .map((mine) => {
+            const inOrder = [...mine].sort((a, b) => a.date.localeCompare(b.date) || num(a.id) - num(b.id));
+            const sum = (key) => mine.reduce((s, b) => s + stat(b, key), 0);
+            let bonusStreak = 0;
+            for (let i = inOrder.length - 1; i >= 0; i -= 1) {
+                const b = inOrder[i];
+                if (b.result !== 'Win' || !BONUS.has(b.method)) break;
+                bonusStreak += 1;
+            }
+            const withTakedown = mine.filter((b) => b.events.some((e) => e.token === 'T3'));
+            const takers = new Map();
+            mine.forEach((b) => {
+                const td = stat(b, 'takedowns_against');
+                if (!td || !b.oppName) return;
+                const key = `${b.oppName}|${b.oppSchool || ''}`;
+                if (!takers.has(key)) takers.set(key, { name: b.oppName, school: b.oppSchool, takedowns: 0, bouts: 0 });
+                const t = takers.get(key);
+                t.takedowns += td;
+                t.bouts += 1;
+            });
+            return {
+                id: mine[0].wrestlerId,
+                name: mine[0].name,
+                bouts: mine.length,
+                ...record(mine),
+                periods: mine.reduce((s, b) => s + periodsOnMat(b), 0),
+                tdFor: sum('takedowns_for'),
+                tdAgainst: sum('takedowns_against'),
+                nfFor: sum('nearfall_points_for'),
+                nfAgainst: sum('nearfall_points_against'),
+                pinned: mine.filter((b) => b.result === 'Loss' && b.method === 'Pin').length,
+                firstTd: {
+                    bouts: withTakedown.length,
+                    ours: withTakedown.filter((b) => b.events.find((e) => e.token === 'T3').side === 'ours').length,
+                },
+                bonusStreak,
+                takers: [...takers.values()].sort((a, b) => b.takedowns - a.takedowns || a.name.localeCompare(b.name)),
+            };
+        });
+}
+
+/**
+ * One measure's Leader and Close from rows already ranked best first:
+ * everyone tied with the best leads, and Close is the next two. `tied` says
+ * whether two rows are level; `value` writes a row's number. Null when no
+ * one qualifies.
+ */
+function podium(id, measure, note, ranked, tied, value) {
+    if (!ranked.length) return null;
+    const entry = (r) => ({ id: r.id, name: r.name, value: value(r) });
+    const leaders = ranked.filter((r) => tied(r, ranked[0]));
+    return {
+        id,
+        measure,
+        note,
+        leaders: leaders.map(entry),
+        close: ranked.slice(leaders.length, leaders.length + 2).map(entry),
+    };
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+/** a/b against c/d without dividing, so equal rates compare equal. */
+const cmpRate = (a, b, c, d) => a * d - c * b;
+
+/**
+ * Story lines about takedowns given up: a wrestler whose takedowns mostly
+ * came from one opponent (3 or more, at least three in four from the same
+ * one), and opponents who have taken down more than one of ours (up to two,
+ * the most of ours first).
+ */
+function takedownStories(bouts, lines) {
+    const stories = [];
+    lines
+        .filter((w) => w.tdAgainst >= 3 && w.takers.length && w.takers[0].takedowns * 4 >= w.tdAgainst * 3)
+        .sort((a, b) => b.takers[0].takedowns - a.takers[0].takedowns || byName(a, b))
+        .forEach((w) => {
+            const top = w.takers[0];
+            const where = top.bouts === 1 ? ' in one bout' : '';
+            if (top.takedowns === w.tdAgainst) {
+                stories.push({
+                    id: `one-${w.id}`,
+                    text: `${w.name}: taken down ${times(w.tdAgainst)}, all by ${opponentLabel(top)}${where}.`,
+                });
+                return;
+            }
+            const rest = w.tdAgainst - top.takedowns;
+            const otherBouts = w.bouts - top.bouts;
+            stories.push({
+                id: `one-${w.id}`,
+                text: `${w.name}: taken down ${times(w.tdAgainst)}, ${top.takedowns} of them by ${opponentLabel(top)}${where}, and ${times(rest)} in the other ${bouts1(otherBouts)}.`,
+            });
+        });
+
+    const takers = new Map();
+    wrestled(bouts)
+        .filter((b) => b.hasBreakdown && b.oppName && stat(b, 'takedowns_against') > 0)
+        .forEach((b) => {
+            const key = `${b.oppName}|${b.oppSchool || ''}`;
+            if (!takers.has(key)) takers.set(key, { name: b.oppName, school: b.oppSchool, ours: new Map() });
+            takers.get(key).ours.set(b.wrestlerId ?? b.name, b.name);
+        });
+    const many = [...takers.values()]
+        .filter((t) => t.ours.size > 1)
+        .sort((a, b) => b.ours.size - a.ours.size || a.name.localeCompare(b.name));
+    many.slice(0, 2).forEach((t) => {
+        const names = listNames([...t.ours.values()].sort());
+        stories.push({
+            id: `many-${t.name}-${t.school}`,
+            text:
+                many.length === 1
+                    ? `${opponentLabel(t)} is the only opponent to take down more than one of ours: ${names}.`
+                    : `${opponentLabel(t)} has taken down ${count(t.ours.size)} of ours: ${names}.`,
+        });
+    });
+    return stories;
+}
+
+/**
+ * The leader boards for one team, from wrestlers with at least `min`
+ * wrestled bouts. Returns { defense, offense, stories, min }: defense and
+ * offense are lists of { id, measure, note, leaders, close }, where leaders
+ * and close are { id, name, value }; a measure no one qualifies for is left
+ * out. Escapes aren't held against anyone, since some are cut on purpose.
+ */
+export function leaderBoards(bouts, min) {
+    const lines = leaderLines(bouts, min);
+    const onMat = (r) => `${bouts1(r.bouts)}, ${periods1(r.periods)}`;
+    const mostPeriods = (a, b) => b.periods - a.periods || b.bouts - a.bouts || byName(a, b);
+    const samePeriods = (a, b) => a.periods === b.periods && a.bouts === b.bouts;
+
+    const defense = [
+        podium(
+            'never-taken-down',
+            'Never taken down',
+            'Most time on the mat first',
+            lines.filter((r) => r.tdAgainst === 0).sort(mostPeriods),
+            samePeriods,
+            onMat,
+        ),
+        podium(
+            'takedowns-given-up',
+            'Takedowns given up per 3 periods',
+            `${LEADER_MIN_PERIODS} or more periods on the mat`,
+            lines
+                .filter((r) => r.periods >= LEADER_MIN_PERIODS)
+                .sort(
+                    (a, b) =>
+                        cmpRate(a.tdAgainst, a.periods, b.tdAgainst, b.periods) ||
+                        b.periods - a.periods ||
+                        byName(a, b),
+                ),
+            (a, b) => cmpRate(a.tdAgainst, a.periods, b.tdAgainst, b.periods) === 0,
+            (r) => `${dec2((r.tdAgainst / r.periods) * 3)} (${r.tdAgainst} in ${periods1(r.periods)})`,
+        ),
+        podium(
+            'never-turned',
+            'Never turned',
+            'No near fall given up and never pinned',
+            lines.filter((r) => r.nfAgainst === 0 && r.pinned === 0).sort(mostPeriods),
+            samePeriods,
+            onMat,
+        ),
+    ].filter(Boolean);
+
+    const offense = [
+        podium(
+            'takedowns',
+            'Most takedowns',
+            null,
+            lines.filter((r) => r.tdFor > 0).sort((a, b) => b.tdFor - a.tdFor || a.bouts - b.bouts || byName(a, b)),
+            (a, b) => a.tdFor === b.tdFor && a.bouts === b.bouts,
+            (r) => `${r.tdFor} in ${bouts1(r.bouts)}`,
+        ),
+        podium(
+            'takedowns-per-bout',
+            'Takedowns per bout',
+            null,
+            lines
+                .filter((r) => r.tdFor > 0)
+                .sort((a, b) => cmpRate(b.tdFor, b.bouts, a.tdFor, a.bouts) || b.bouts - a.bouts || byName(a, b)),
+            (a, b) => cmpRate(a.tdFor, a.bouts, b.tdFor, b.bouts) === 0,
+            (r) => `${(r.tdFor / r.bouts).toFixed(1)} (${r.tdFor} in ${bouts1(r.bouts)})`,
+        ),
+        podium(
+            'near-fall',
+            'Most near-fall points',
+            null,
+            lines.filter((r) => r.nfFor > 0).sort((a, b) => b.nfFor - a.nfFor || a.bouts - b.bouts || byName(a, b)),
+            (a, b) => a.nfFor === b.nfFor && a.bouts === b.bouts,
+            (r) => `${r.nfFor} in ${bouts1(r.bouts)}`,
+        ),
+        podium(
+            'first-takedown',
+            'First takedown',
+            `Of bouts with a takedown, ${min} or more`,
+            lines
+                .filter((r) => r.firstTd.bouts >= min && r.firstTd.ours > 0)
+                .sort(
+                    (a, b) =>
+                        cmpRate(b.firstTd.ours, b.firstTd.bouts, a.firstTd.ours, a.firstTd.bouts) ||
+                        b.firstTd.ours - a.firstTd.ours ||
+                        byName(a, b),
+                ),
+            (a, b) => a.firstTd.ours === b.firstTd.ours && a.firstTd.bouts === b.firstTd.bouts,
+            (r) => `${r.firstTd.ours} of ${r.firstTd.bouts} (${pct(r.firstTd.ours / r.firstTd.bouts)})`,
+        ),
+        podium(
+            'bonus-streak',
+            'Bonus wins in a row',
+            'Pins, tech falls and majors, as of the latest bout',
+            lines.filter((r) => r.bonusStreak >= 2).sort((a, b) => b.bonusStreak - a.bonusStreak || byName(a, b)),
+            (a, b) => a.bonusStreak === b.bonusStreak,
+            (r) => `${r.bonusStreak} straight`,
+        ),
+    ].filter(Boolean);
+
+    return { min, defense, offense, stories: takedownStories(bouts, lines) };
+}
+
+// ---------------------------------------------------------------------------
 // What's working and what to work on
 // ---------------------------------------------------------------------------
 
@@ -801,6 +1062,7 @@ export function teamInsights({ bouts, teamMatches, season, team, priorIds }) {
         experience: experience(mine, priorIds),
         wrestlers: wrestlerLines(mine, TEAMS[team].minBouts),
         meets: meetLines(mine),
+        leaders: leaderBoards(mine, TEAMS[team].minBouts),
     };
     out.focus = focusAreas(out);
     return out;

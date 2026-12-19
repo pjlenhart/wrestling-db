@@ -2,6 +2,7 @@ import React from 'react';
 import { fallsMatter, winPct } from '../insights';
 import { meetName, meetTitle, ofN, pct, rec, recPct, shortDate, signed1 } from '../format';
 import { Card, Note, Point, Points, Table, Tile, Tiles } from './parts';
+import LeaderBoards from './LeaderBoards';
 
 const ESCAPE_CAVEAT =
     "Not every escape we give up is a lost ride. Sometimes the plan is to let the opponent up and take them down again, depending on the wrestler and the situation in the bout, and a scoresheet can't tell the two apart.";
@@ -103,6 +104,8 @@ const TeamPanel = ({ t }) => {
                     </Points>
                 </Card>
             </div>
+
+            <LeaderBoards t={t} />
 
             {startRows.length > 0 && (
                 <Card
