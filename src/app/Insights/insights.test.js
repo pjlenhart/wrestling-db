@@ -6,6 +6,7 @@ import {
     fallsMatter,
     firstScore,
     focusAreas,
+    leaderBoards,
     leads,
     periodsWon,
     pointShare,
@@ -357,6 +358,91 @@ describe('seasons', () => {
         expect(data.teams.varsity.wrestled).toEqual({ w: 2, l: 1 });
         expect(data.teams.varsity.onePoint.map((b) => b.name)).toEqual(['Al A']);
         expect(data.teams.varsity.meets.map(meetName)).toEqual(['Knightmare', 'Carver dual']);
+    });
+});
+
+describe('leader boards', () => {
+    // Built bouts, as buildBouts returns them.
+    let id = 1000;
+    const b = (name, over = {}, st = {}) => ({
+        id: id++,
+        wrestlerId: name,
+        name,
+        date: '2026-12-08',
+        result: 'Win',
+        method: 'Pin',
+        period: 1,
+        wrestled: true,
+        hasBreakdown: true,
+        oppName: 'X. Opp',
+        oppSchool: 'Carver',
+        events: [ev('u', 'T3')],
+        ...over,
+        stats: { takedowns_for: 1, takedowns_against: 0, nearfall_points_for: 0, nearfall_points_against: 0, ...st },
+    });
+    const dec = { method: 'Minor Decision', period: 3 };
+    const team = [
+        // Quick pins: never taken down, but only 3 periods on the mat.
+        b('Quick'), b('Quick'), b('Quick'),
+        // 9 periods, taken down once.
+        b('Steady', dec, { takedowns_against: 1 }), b('Steady', dec), b('Steady', dec),
+        // 9 periods, never taken down: leads both defense boards.
+        b('Wall', dec), b('Wall', dec), b('Wall', dec, { nearfall_points_against: 2 }),
+        // Taken down 4 times, 3 of them by one opponent in one bout, and pinned once.
+        b('Tough', { ...dec, oppName: 'J. Big', oppSchool: 'Franklin' }, { takedowns_against: 3, takedowns_for: 5 }),
+        b('Tough', { ...dec, oppName: 'A. Small', oppSchool: 'Dundalk' }, { takedowns_against: 1, takedowns_for: 5 }),
+        b('Tough', { result: 'Loss', method: 'Pin', period: 2, oppName: 'Z. Other', oppSchool: 'Carver', events: [ev('t', 'T3')] }, { takedowns_for: 0 }),
+        // Too few bouts to be ranked, but J. Big took Shorty down too.
+        b('Shorty', { ...dec, oppName: 'J. Big', oppSchool: 'Franklin' }, { takedowns_against: 1 }),
+    ];
+    const L = leaderBoards(team, 3);
+    const measure = (list, mid) => list.find((m) => m.id === mid);
+
+    it('ranks never taken down by time on the mat', () => {
+        const m = measure(L.defense, 'never-taken-down');
+        expect(m.leaders.map((p) => p.name)).toEqual(['Wall']);
+        expect(m.leaders[0].value).toBe('3 bouts, 9 periods');
+        expect(m.close.map((p) => p.name)).toEqual(['Quick']);
+    });
+
+    it('needs enough periods for the takedown rate', () => {
+        const m = measure(L.defense, 'takedowns-given-up');
+        expect(m.leaders.map((p) => p.name)).toEqual(['Wall']);
+        expect(m.close.map((p) => p.name)).toEqual(['Steady', 'Tough']);
+        expect(m.close[0].value).toBe('0.33 (1 in 9 periods)');
+        // Quick has 3 periods, under the minimum.
+        expect([...m.leaders, ...m.close].map((p) => p.name)).not.toContain('Quick');
+    });
+
+    it("leaves near fall given up and pins out of never turned", () => {
+        const names = (m) => [...m.leaders, ...m.close].map((p) => p.name);
+        const m = measure(L.defense, 'never-turned');
+        expect(names(m)).not.toContain('Wall');
+        expect(names(m)).not.toContain('Tough');
+        expect(m.leaders.map((p) => p.name)).toEqual(['Steady']);
+    });
+
+    it('lets a tie share the lead', () => {
+        const m = measure(L.offense, 'bonus-streak');
+        // Quick's three pins in a row; Tough's last bout was a loss.
+        expect(m.leaders.map((p) => p.name)).toEqual(['Quick']);
+        const most = measure(L.offense, 'takedowns');
+        expect(most.leaders).toEqual([{ id: 'Tough', name: 'Tough', value: '10 in 3 bouts' }]);
+    });
+
+    it('tells who took them down, with the school', () => {
+        expect(L.stories.map((s) => s.text)).toEqual([
+            'Tough: taken down 4 times, 3 of them by J. Big (Franklin) in one bout, and once in the other 2 bouts.',
+            'J. Big (Franklin) is the only opponent to take down more than one of ours: Shorty and Tough.',
+        ]);
+    });
+
+    it("leaves out a bout without a breakdown, and the page's teams carry their boards", () => {
+        const noBreakdown = leaderBoards([b('Ghost', { hasBreakdown: false }), b('Ghost', { hasBreakdown: false }), b('Ghost', { hasBreakdown: false })], 3);
+        expect(noBreakdown.defense).toEqual([]);
+        const data = seasonInsights({ regularSeason, individual, teamMatches, sheets, season: SEASON });
+        expect(data.teams.varsity.leaders.min).toBe(3);
+        expect(TEAMS.girls.leaders).toBe('Queens');
     });
 });
 
