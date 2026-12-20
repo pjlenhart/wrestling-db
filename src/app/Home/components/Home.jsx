@@ -37,27 +37,45 @@ const winPct = (w) => `${Math.round((100 * w.wins) / (w.wins + w.losses || 1))}%
 const bonusPct = (w) => `${Math.round((100 * (w.pins + w.techFalls + w.majors)) / (w.wins || 1))}%`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+// How the wins came, for the feature board's smaller figures.
+const careerStats = (w) => [
+    { label: 'Win %', value: winPct(w) },
+    { label: 'Pins', value: w.pins },
+    { label: 'Tech Falls', value: w.techFalls },
+    { label: 'Majors', value: w.majors },
+    { label: 'Bonus %', value: bonusPct(w) },
+    { label: 'Team Pts', value: w.teamPoints },
+];
+
 // The feature board: career record, plus how the wins came and the seasons
 // the career spans ('4 seasons · 2023–now' for a wrestler still on the team).
+const careerRow = (w) => ({
+    key: w.id,
+    name: w.name,
+    tag: w.active ? 'Active' : null,
+    detail: w.seasons
+        ? `${plural(w.seasons, 'season')} · ${w.firstYear}–${w.active ? 'now' : w.lastYear}`
+        : null,
+    stats: careerStats(w),
+    value: `${w.wins}-${w.losses}`,
+    label: 'RECORD',
+});
+
+// A career from before the database (leaderboards.js PAST_CAREERS) has only
+// its win total: the big number is wins, and every other figure is a dash so
+// the columns still line up.
+const pastCareerRow = (w, index) => ({
+    key: w.id,
+    name: w.name,
+    tag: index === 0 ? 'School Record' : null,
+    detail: `${w.era} · only the win total was kept`,
+    stats: careerStats(w).map(({ label }) => ({ label, value: '—' })),
+    value: w.wins,
+    label: 'WINS',
+});
+
 const careerRows = (wrestlers = []) =>
-    wrestlers.map((w) => ({
-        key: w.id,
-        name: w.name,
-        tag: w.active ? 'Active' : null,
-        detail: w.seasons
-            ? `${plural(w.seasons, 'season')} · ${w.firstYear}–${w.active ? 'now' : w.lastYear}`
-            : null,
-        stats: [
-            { label: 'Win %', value: winPct(w) },
-            { label: 'Pins', value: w.pins },
-            { label: 'Tech Falls', value: w.techFalls },
-            { label: 'Majors', value: w.majors },
-            { label: 'Bonus %', value: bonusPct(w) },
-            { label: 'Team Pts', value: w.teamPoints },
-        ],
-        value: `${w.wins}-${w.losses}`,
-        label: 'RECORD',
-    }));
+    wrestlers.map((w, index) => (w.past ? pastCareerRow(w, index) : careerRow(w)));
 
 // Tech % is the share of wins that came by tech fall.
 const techFallRows = (wrestlers = []) =>

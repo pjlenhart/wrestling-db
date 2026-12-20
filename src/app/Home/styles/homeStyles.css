@@ -344,6 +344,12 @@
         row-gap: 0.375rem;
     }
 
+    /* A long name plus its tag ('School Record') wraps instead of cutting
+       the tag off. */
+    .top-pinners-container.feature .top-pinner-name {
+        white-space: normal;
+    }
+
     /* Three to a line, so the columns stay lined up from row to row. */
     .top-pinners-container.feature .top-pinner-stats {
         order: 1;

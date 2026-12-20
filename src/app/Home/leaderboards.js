@@ -155,11 +155,40 @@ export function seasonBoards({ regularSeason = [], individual = [], teamMatches 
 const SEASON_LABEL = /^(\d{4})-(\d{4})$/;
 
 /**
- * Best Records All Time, from career stats: the most career wins, then the
- * fewest losses. Each line carries the career's bonus wins and team points,
- * and the seasons it spans: { id, name, wins, losses, pins, techFalls,
- * majors, teamPoints, seasons, firstYear, lastYear, active }. A wrestler is
- * active if they have a line for the current season.
+ * Careers from before the database, kept out of it on purpose: all the school
+ * has for them is a win total. John Narlis (1990s) holds the school record
+ * for career wins; his losses and how the wins came were never kept.
+ */
+export const PAST_CAREERS = [{ id: 'past-narlis', name: 'John Narlis', wins: 115, era: '1990s' }];
+
+const pastCareer = ({ id, name, wins, era }) => ({
+    id,
+    name,
+    wins,
+    losses: null,
+    pins: null,
+    techFalls: null,
+    majors: null,
+    teamPoints: null,
+    seasons: 0,
+    firstYear: null,
+    lastYear: null,
+    active: false,
+    past: true,
+    era,
+});
+
+// Unknown losses (a past career) sort after a known count on equal wins.
+const lossesKey = (w) => (w.losses === null ? Number.MAX_SAFE_INTEGER : w.losses);
+
+/**
+ * Best Records All Time, from career stats plus PAST_CAREERS: the most career
+ * wins, then the fewest losses. Each line carries the career's bonus wins and
+ * team points, and the seasons it spans: { id, name, wins, losses, pins,
+ * techFalls, majors, teamPoints, seasons, firstYear, lastYear, active }. A
+ * wrestler is active if they have a line for the current season. A past
+ * career has only its wins and era ({ past: true, era }); its other figures
+ * are null.
  *
  * Bouts outside the season window have season null in career stats; they
  * count in the career line but not as a season.
@@ -193,6 +222,7 @@ export function careerBoard(careerStats = [], currentSeason) {
                 active: seasons.includes(currentSeason),
             };
         })
-        .sort((a, b) => b.wins - a.wins || a.losses - b.losses || a.name.localeCompare(b.name))
+        .concat(PAST_CAREERS.map(pastCareer))
+        .sort((a, b) => b.wins - a.wins || lossesKey(a) - lossesKey(b) || a.name.localeCompare(b.name))
         .slice(0, BOARD_SIZE);
 }

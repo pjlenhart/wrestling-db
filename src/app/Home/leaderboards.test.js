@@ -1,4 +1,4 @@
-import { careerBoard, compareRecords, recordScore, seasonBoards } from './leaderboards';
+import { careerBoard, compareRecords, PAST_CAREERS, recordScore, seasonBoards } from './leaderboards';
 
 const SEASON = '2026-2027';
 let nextId = 1;
@@ -127,11 +127,35 @@ describe('best records all time', () => {
     const board = careerBoard(stats, '2026-2027');
 
     test('most career wins first, then fewer losses', () => {
-        expect(board.map((w) => w.name)).toEqual(['Jacob B', 'Ryan D', 'Nick T']);
+        expect(board.map((w) => w.name)).toEqual(['John Narlis', 'Jacob B', 'Ryan D', 'Nick T']);
+    });
+
+    test('John Narlis, from before the database, leads on wins alone', () => {
+        expect(board[0]).toMatchObject({
+            id: 'past-narlis',
+            wins: 115,
+            losses: null,
+            pins: null,
+            past: true,
+            era: '1990s',
+            active: false,
+        });
+    });
+
+    test('a past career takes a place in the top five', () => {
+        const many = [1, 2, 3, 4, 5, 6].map((id) => row(id, `W${id}`, 'Career', 50 + id, 10));
+        const top = careerBoard(many, '2026-2027');
+        expect(top).toHaveLength(5);
+        expect(top.map((w) => w.name)).toEqual(['John Narlis', 'W6', 'W5', 'W4', 'W3']);
+    });
+
+    test('on equal wins, a known loss count comes before an unknown one', () => {
+        const tied = careerBoard([row(9, 'Zed Z', 'Career', PAST_CAREERS[0].wins, 40)], '2026-2027');
+        expect(tied.map((w) => w.name)).toEqual(['Zed Z', 'John Narlis']);
     });
 
     test('each career carries its bonus wins and the seasons it spans', () => {
-        expect(board[0]).toMatchObject({
+        expect(board[1]).toMatchObject({
             wins: 98,
             losses: 44,
             pins: 43,
@@ -141,7 +165,7 @@ describe('best records all time', () => {
             lastYear: 2025,
             active: false,
         });
-        expect(board[2]).toMatchObject({ techFalls: 22, seasons: 2, firstYear: 2023, active: true });
-        expect(board[1]).toMatchObject({ seasons: 0, firstYear: null, active: false });
+        expect(board[3]).toMatchObject({ techFalls: 22, seasons: 2, firstYear: 2023, active: true });
+        expect(board[2]).toMatchObject({ seasons: 0, firstYear: null, active: false });
     });
 });
