@@ -137,7 +137,7 @@ describe('best records all time', () => {
             losses: null,
             pins: null,
             past: true,
-            era: '1990s',
+            classOf: 1999,
             active: false,
         });
     });

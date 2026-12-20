@@ -68,7 +68,7 @@ const pastCareerRow = (w, index) => ({
     key: w.id,
     name: w.name,
     tag: index === 0 ? 'School Record' : null,
-    detail: `${w.era} · only the win total was kept`,
+    detail: `Class of ${w.classOf}`,
     stats: careerStats(w).map(({ label }) => ({ label, value: '—' })),
     value: w.wins,
     label: 'WINS',

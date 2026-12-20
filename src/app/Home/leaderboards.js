@@ -156,12 +156,12 @@ const SEASON_LABEL = /^(\d{4})-(\d{4})$/;
 
 /**
  * Careers from before the database, kept out of it on purpose: all the school
- * has for them is a win total. John Narlis (1990s) holds the school record
- * for career wins; his losses and how the wins came were never kept.
+ * has for them is a win total. John Narlis (class of 1999) holds the school
+ * record for career wins; his losses and how the wins came were never kept.
  */
-export const PAST_CAREERS = [{ id: 'past-narlis', name: 'John Narlis', wins: 115, era: '1990s' }];
+export const PAST_CAREERS = [{ id: 'past-narlis', name: 'John Narlis', wins: 115, classOf: 1999 }];
 
-const pastCareer = ({ id, name, wins, era }) => ({
+const pastCareer = ({ id, name, wins, classOf }) => ({
     id,
     name,
     wins,
@@ -175,7 +175,7 @@ const pastCareer = ({ id, name, wins, era }) => ({
     lastYear: null,
     active: false,
     past: true,
-    era,
+    classOf,
 });
 
 // Unknown losses (a past career) sort after a known count on equal wins.
@@ -187,8 +187,8 @@ const lossesKey = (w) => (w.losses === null ? Number.MAX_SAFE_INTEGER : w.losses
  * team points, and the seasons it spans: { id, name, wins, losses, pins,
  * techFalls, majors, teamPoints, seasons, firstYear, lastYear, active }. A
  * wrestler is active if they have a line for the current season. A past
- * career has only its wins and era ({ past: true, era }); its other figures
- * are null.
+ * career has only its wins and class year ({ past: true, classOf }); its
+ * other figures are null.
  *
  * Bouts outside the season window have season null in career stats; they
  * count in the career line but not as a season.
